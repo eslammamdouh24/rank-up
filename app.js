@@ -393,6 +393,9 @@ function isFull(d) {
 }
 const isSmart = d => { const l = S.logs[d]; return !!(l && l.neck === 'r' && l.cardio); };
 const isWorkout = d => hasDone(d) || isSmart(d);
+const setsDoneOn = d => { const l = S.logs[d]; return l ? Object.values(l.ex || {}).reduce((a, arr) => a + arr.filter(x => x.d).length, 0) : 0; };
+const setsPlanned = d => sessionPlan(d).reduce((t, it) => t + it.n, 0);
+const realWorkout = d => isSmart(d) || (hasDone(d) && setsDoneOn(d) >= Math.ceil(setsPlanned(d) / 2));   // what programs and the boss count
 function dayXP(d) {
   const l = S.logs[d]; if (!l) return 0;
   const sets = Object.values(l.ex || {}).reduce((a, arr) => a + arr.filter(x => x.d).length, 0);
@@ -526,7 +529,7 @@ function go(r, opt = {}) {
   $$('.sheet-bg').forEach(m => { m.classList.remove('open'); setTimeout(() => m.remove(), 220); });   // a sheet never outlives its screen
   const base = route.split(':')[0];
   route = r; stopTimers(); render();
-  if (r.split(':')[0] !== base || r.startsWith('prog') || r.startsWith('exi')) { const a = $('#app'); a.classList.remove('enter'); void a.offsetWidth; a.classList.add('enter'); }
+  if (r.split(':')[0] !== base || r.startsWith('prog') || r.startsWith('exi')) { const a = $('#app'); a.classList.remove('enter'); void a.offsetWidth; a.classList.add('enter'); clearTimeout(go.t); go.t = setTimeout(() => a.classList.remove('enter'), 900); }   // never leave content hidden
   window.scrollTo(0, opt.top || r.startsWith('flow') ? 0 : (scrollMem[r] || 0));
 }
 function render(keepScroll) {
@@ -688,9 +691,13 @@ BIND.play = key => {
   clearInterval(playInt); startFlip();
   const items = ROUTINES[key].items(), it = items[PL.i], C = 2 * Math.PI * 92;
   const tm = $('#ptm'), lb = $('#plb'), fg = $('#pfg');
-  const move = i => { PL.i = i; PL.phase = 'prep'; PL.end = Date.now() + 4000; PL.total = 4; PL.half = false; PL.paused = false; PL.left = null; clearInterval(playInt); render(); };
+  const move = i => { PL.worked = PL.worked || {}; PL.i = i; PL.phase = 'prep'; PL.end = Date.now() + 4000; PL.total = 4; PL.half = false; PL.paused = false; PL.left = null; clearInterval(playInt); render(); };
   const finish = () => {
+    const plan = items.reduce((t, x) => t + x.secs, 0), w = (PL && PL.worked) || {}, got = items.reduce((t, x, i) => t + Math.min(x.secs, w[i] || 0), 0);
     clearInterval(playInt); PL = null;
+    if (got < plan * 0.5) {   // skipped through it: not counted
+      toast(`عملت ${Math.round(got / plan * 100)}% بس، فمش هيتحسب. لازم أكتر من النص`); playAfter = null; return go(playBack || 'today');
+    }
     beep(); burst(); toast('برافو! خلصت ' + ROUTINES[key].title + ' 💪');
     const a = playAfter; playAfter = null;
     if (a) a(); else go(playBack || 'today');
@@ -702,6 +709,7 @@ BIND.play = key => {
     lb.textContent = PL.phase === 'prep' ? 'جهّز نفسك' : (it.sides && PL.half ? 'الناحية التانية' : 'يلا!');
     fg.setAttribute('stroke-dashoffset', String(C * (1 - ms / (PL.total * 1000))));
     if (PL.phase === 'work' && it.sides && !PL.half && ms <= PL.total * 500) { PL.half = true; beep(); }
+    if (PL.phase === 'work') { const w = PL.worked || (PL.worked = {}); w[PL.i] = Math.max(w[PL.i] || 0, PL.total - ms / 1000); }   // seconds really done
     if (ms > 0) return;
     if (PL.phase === 'prep') { PL.phase = 'work'; PL.total = it.secs; PL.end = Date.now() + it.secs * 1000; beep(); return; }
     if (PL.i + 1 >= items.length) return finish();
@@ -724,13 +732,17 @@ function walkTarget(d) { const st = (S.programs || {}).walk30; if (!st || !st.st
 const QUESTS = {
   move: d => {
     const gym = !!currentType(d), wd = parseD(d).getDay(), walkDay = wd === 0 || wd === 2;
-    if (gym) { const past = d < today(); return { icon: 'dumbbell', title: 'تمرين الجيم', sub: LABEL[currentType(d)] + ' • ' + (isWorkout(d) ? 'اتسجّل ✓' : past ? 'التمرين بيتسجّل في يومه' : 'حوالي 60 دقيقة'), done: isWorkout(d), btn: past ? '' : isWorkout(d) ? 'افتح' : 'ابدأ', act: 'workout' }; }
+    if (gym) {
+      const past = d < today(), real = realWorkout(d), part = !real && hasDone(d);
+      return { icon: 'dumbbell', title: 'تمرين الجيم', sub: LABEL[currentType(d)] + ' • ' + (real ? 'اتسجّل ✓' : part ? `${setsDoneOn(d)} من ${setsPlanned(d)} مجموعة • بيتحسب من النص` : past ? 'التمرين بيتسجّل في يومه' : 'حوالي 60 دقيقة'),
+        prog: part ? setsDoneOn(d) / Math.ceil(setsPlanned(d) / 2) : null, done: real, btn: past ? '' : real ? 'افتح' : part ? 'كمّل' : 'ابدأ', act: 'workout' };
+    }
     const need = walkDay ? 30 : 15, m = actMin(d);
     const st = S.stepsOn ? stepsOf(d) : 0;
     return { icon: 'walk', title: walkDay ? 'امشي 30 دقيقة' : 'مشي خفيف 15 دقيقة', sub: `${m} / ${need} دقيقة${S.stepsOn ? ` • أو ${kfmt(STEPS_GOAL)} خطوة` : ''}`, prog: Math.max(m / need, st / STEPS_GOAL), done: m >= need || st >= STEPS_GOAL, btn: 'سجّل', act: 'walk' };
   },
-  neck: d => { const done = !!recOf('neck')[d], past = d < today(); return { icon: 'shield', title: 'روتين الرقبة والوضعية', sub: `${routineMin('neck')} دقايق مع العداد • 10 حركات`, done, btn: done ? (past ? '' : 'تاني') : past ? 'تم' : 'ابدأ', act: 'neck', undo: done }; },
-  breaks: d => { const n = +recOf('breaks')[d] || 0; return { icon: 'user', title: '3 استراحات وضعية', sub: `${n} / 3 • دقيقة واحدة من المكتب`, prog: n / 3, done: n >= 3, btn: '+1', act: 'break', minus: n > 0 }; },
+  neck: d => { const done = !!recOf('neck')[d], past = d < today(); return { icon: 'shield', title: 'روتين الرقبة والوضعية', done, btn: past ? '' : done ? 'تاني' : 'ابدأ', act: 'neck', undo: done, sub: past && !done ? 'بيتحسب بس لما تعمله بالعداد' : `${routineMin('neck')} دقايق مع العداد • 10 حركات` }; },
+  breaks: d => { const n = +recOf('breaks')[d] || 0; return { icon: 'user', title: '3 استراحات وضعية', sub: `${n} / 3 • دقيقة واحدة من المكتب`, prog: n / 3, done: n >= 3, btn: d < today() ? '' : '+1', act: 'break', minus: n > 0 }; },
   walkplus: d => { const t = walkTarget(d), m = actMin(d); return { icon: 'walk', title: `تحدي المشي: ${t} دقيقة`, sub: `${m} / ${t} دقيقة`, prog: m / t, done: m >= t, btn: 'سجّل', act: 'walk' }; },
   protein: d => { const f = foodOf(d), t = proteinTarget(); return { icon: 'food', title: `بروتين ${t} جم`, sub: `${f.p} / ${t} جم`, prog: f.p / t, done: f.p >= t, btn: '+', act: 'protein' }; },
   water: d => { const f = foodOf(d), t = waterTarget(); return { icon: 'drop', title: `مية ${fmt(t / 1000)} لتر`, sub: `${fmt(f.w / 1000)} / ${fmt(t / 1000)} لتر`, prog: f.w / t, done: f.w >= t, btn: '+ كوباية', act: 'water', minus: f.w > 0 }; },
@@ -739,7 +751,7 @@ const QUESTS = {
   sleep: d => { const h = recOf('sleep')[d]; return { icon: 'moon', title: 'نوم 7 ساعات', sub: h != null ? `نمت ${h} ساعات` : 'نمت كام ساعة امبارح؟', done: h >= 7, btn: h != null ? 'عدّل' : 'سجّل', act: 'sleep' }; },
   noscreen: d => { const v = (recOf('checks')[d] || {}).noscreen; return { icon: 'moon', title: 'من غير موبايل قبل النوم', sub: 'آخر 30 دقيقة قبل ما تنام', done: !!v, btn: v ? 'الغي' : 'تم', act: 'noscreen' }; },
   pain: d => { const v = recOf('pain')[d]; return { icon: 'info', title: 'قيّم ألم رقبتك', sub: v != null ? `النهارده ${v} / 10` : 'من 0 لـ 10', done: v != null, btn: v != null ? 'عدّل' : 'قيّم', act: 'pain' }; },
-  steps: d => { const n = stepsOf(d); return { icon: 'walk', title: `${kfmt(STEPS_GOAL)} خطوة`, sub: `${kfmt(n)} / ${kfmt(STEPS_GOAL)}${S.stepsKey ? ' • من Apple Health' : ''}`, prog: n / STEPS_GOAL, done: n >= STEPS_GOAL, btn: n ? 'عدّل' : 'سجّل', act: 'steps' }; },
+  steps: d => { const n = stepsOf(d); return { icon: 'walk', title: `${kfmt(STEPS_GOAL)} خطوة`, sub: `${kfmt(n)} / ${kfmt(STEPS_GOAL)}`, prog: n / STEPS_GOAL, done: n >= STEPS_GOAL, btn: n ? 'عدّل' : 'سجّل', act: 'steps' }; },
 };
 const Q_ORDER = ['move', 'steps', 'neck', 'breaks', 'walkplus', 'protein', 'water', 'nosugar', 'weigh', 'sleep', 'noscreen', 'pain'];
 const BASE_QUESTS = ['move', 'neck', 'protein', 'water', 'weigh'];
@@ -749,18 +761,23 @@ const PROGRAMS = [
   { id: 'reset66', icon: '🦅', name: 'إعادة ضبط الحياة', en: '66-Day Life Reset', days: 66, keep: 4, c: ['#7c5cff', '#3fa9ff'],
     quests: ['move', 'neck', 'protein', 'water', 'weigh', 'sleep'],
     desc: 'دراسة من جامعة لندن (Lally وزمايلها، 2010) لقت إن العادة الجديدة بتاخد في المتوسط حوالي 66 يوم عشان تبقى تلقائية، والمدة بتفرق من شخص للتاني (من 18 لحد حوالي 254 يوم). وفوات يوم واحد مأثّرش، بس اللخبطة الكتير منعت العادة إنها تتبني. 6 مهام كل يوم بتبني جسمك وعاداتك مع بعض.',
+    src: 'Lally وزمايلها 2010 (UCL) • منظمة الصحة العالمية 2020 • ISSN للبروتين 2017 • الأكاديمية الأمريكية لطب النوم 2015',
     rule: 'اليوم بيتحسب لو خلّصت 4 مهام • الـ 6 = يوم مثالي ⭐' },
   { id: 'posture30', icon: '🦒', name: 'رقبة حديد', en: '8-Week Neck & Posture', days: 56, keep: 2, c: ['#16b364', '#3fa9ff'],
     quests: ['neck', 'breaks', 'pain'], desc: 'روتين رقبة ووضعية كل يوم (تقوية عضلات الرقبة العميقة ولوحي الكتف + إطالات) و3 استراحات نشيطة من المكتب، وتتابع ألمك يوم بيوم. المراجعات العلمية لقت إن التمارين بتقلل ألم الرقبة وبتحسّن وضعية الراس، وإن البرامج اللي مدتها 8 أسابيع أو أكتر غالبًا نتيجتها أكبر. ده مش بديل عن العلاج الطبيعي.',
+    src: 'مراجعات منهجية عن تمارين الرقبة والوضعية لموظفين المكاتب • تمارين عضلات الرقبة العميقة',
     rule: 'اليوم بيتحسب لو خلّصت مهمتين من 3' },
   { id: 'walk30', icon: '🚶', name: 'تحدي المشي', en: '30-Day Walking', days: 30, keep: 1, c: ['#f59e0b', '#ffd24d'],
     quests: ['walkplus'], desc: 'مشي كل يوم والمدة بتزيد كل أسبوع: 20 ← 30 ← 40 ← 45 دقيقة. التمرين والتريدميل بيتحسبوا.',
+    src: 'منظمة الصحة العالمية 2020 (150–300 دقيقة في الأسبوع) • Ding وزمايله 2025 (Lancet Public Health) عن الخطوات',
     rule: 'اليوم بيتحسب لو وصلت لدقايق اليوم' },
   { id: 'sleep21', icon: '🌙', name: 'نوم أحسن', en: '21-Day Sleep Reset', days: 21, keep: 1, c: ['#4f46e5', '#a78bfa'],
-    quests: ['sleep', 'noscreen'], desc: 'الأكاديمية الأمريكية لطب النوم بتنصح الكبار بـ 7 ساعات نوم على الأقل، ومن غير موبايل 30–60 دقيقة قبل النوم. النوم الكويس بيقلل الجوع وبيحسّن الطاقة والتمرين.',
+    quests: ['sleep', 'noscreen'], desc: 'الأكاديمية الأمريكية لطب النوم بتنصح الكبار بـ 7 ساعات نوم على الأقل، ومن غير موبايل 30–60 دقيقة قبل النوم. النوم الكويس بيقلل الجوع وبيحسّن الطاقة والتمرين. ده تحدي 3 أسابيع للبداية: فكرة «21 يوم وتبقى عادة» خرافة، والعادة بتاخد في المتوسط حوالي 66 يوم، فكمّل بعده.',
+    src: 'الأكاديمية الأمريكية لطب النوم 2015 • Lally وزمايلها 2010 (UCL)',
     rule: 'اليوم بيتحسب لو خلّصت مهمة واحدة على الأقل • الاتنين = يوم مثالي' },
   { id: 'fuel14', icon: '🍗', name: 'وقود نضيف', en: '14-Day Clean Fuel', days: 14, keep: 2, c: ['#ea580c', '#ffb36b'],
-    quests: ['protein', 'water', 'nosugar'], desc: 'أسبوعين بروتين كفاية ومية ومن غير سكريات، عشان تحس بالفرق في الجوع والطاقة.',
+    quests: ['protein', 'water', 'nosugar'], desc: 'تحدي أسبوعين للبداية: بروتين كفاية (حوالي 1.5 جم لكل كيلو من وزنك، جوه المدى اللي بتنصح بيه ISSN للي بيتمرن) ومية ومن غير سكريات (منظمة الصحة العالمية: السكر المضاف أقل من 10% من السعرات). الأسبوعين مش كفاية لعادة ثابتة، بس كفاية تحس بالفرق.',
+    src: 'ISSN للبروتين 2017 (1.4–2 جم لكل كيلو) • منظمة الصحة العالمية للسكر 2015 (أقل من 10% من السعرات)',
     rule: 'اليوم بيتحسب لو خلّصت مهمتين من 3' },
 ];
 const progState = id => (S.programs || {})[id];
@@ -807,7 +824,7 @@ const BOSSES = [
   { e: '🌫️', name: 'ظل الكسل', sub: 'بيقولك: نبدأ بكرة', goals: [['workouts', 3], ['water', 5], ['weigh', 5]] },
 ];
 const BGOAL = {   // [label, how much one day adds, the daily quest that helps]
-  workouts: ['تمارين جيم', d => isWorkout(d) ? 1 : 0, 'move'],
+  workouts: ['تمارين جيم', d => realWorkout(d) ? 1 : 0, 'move'],
   neck: ['روتين رقبة', d => recOf('neck')[d] ? 1 : 0, 'neck'],
   walk: ['دقيقة حركة', d => actMin(d), 'move'],
   protein: ['أيام بروتين', d => foodOf(d).p >= proteinTarget() ? 1 : 0, 'protein'],
@@ -957,6 +974,7 @@ function vToday() {
   const C = 2 * Math.PI * 42, pct = nDone / qs.length;
   let h = `<div class="topbar"><div><div class="brand">RANK UP</div><div class="d">${nice(t)}</div></div><button class="chip" id="weekChip">${ic('cal')}أسبوع ${w} من 12${isRepeat(t) ? ' • تكرار' : ''}</button></div>`;
   h += playerBar(s);
+  if (!past && painAlert(t)) h += painCard();
   if (weekOf(t) < 1) h += `<p class="small center" style="margin:10px 0 0">برنامج الجيم بيبدأ ${nice(S.start)}</p>`;
   if (s.workouts >= 1 && (!S.lastBackup || diffDays(t, S.lastBackup) >= 14))
     h += `<div class="note warn"><span class="ic">${ic('save')}</span><span>بقالك أسبوعين من غير نسخة احتياطية</span><button class="go" id="backupNow">احفظ</button></div>`;
@@ -1026,6 +1044,7 @@ BIND.today = () => {
   const wc = $('#weekChip'); if (wc) wc.addEventListener('click', weekSheet);
   const bc = $('#bossCard'); if (bc) bc.addEventListener('click', bossSheet);
   const bk = $('#backupNow'); if (bk) bk.addEventListener('click', exportData);
+  const po = $('#painOk'); if (po) po.addEventListener('click', () => { S.painAck = today(); save(); render(true); });
   bindActs(d);
   if ($('.qrow.pop')) setTimeout(() => burst(40), 120);
 };
@@ -1040,7 +1059,9 @@ function vProg(id) {
       <div class="pstats"><span>🔥 ${ps.streak} ورا بعض</span><span>✅ ${ps.kept} يوم اتحسب</span><span>⭐ ${ps.perfect} مثالي</span></div>` : ''}</div>
     ${on ? '' : `<div class="callout">${ic('info')}<span>${p.rule}. فاتك يوم؟ عادي، بس القاعدة: <b>متفوّتش يومين ورا بعض</b>.</span></div>`}
     <details class="acc"><summary><span class="ico">${ic('info')}</span>${on ? 'القواعد والعلم' : 'ليه البرنامج ده؟ (العلم)'}<span class="chev">${ic('chev')}</span></summary><div class="in">
-    ${on ? `<p style="margin:0 0 8px"><b>${p.rule}.</b> فاتك يوم؟ عادي، بس متفوّتش يومين ورا بعض.</p>` : ''}<p style="margin:0">${p.desc}</p></div></details>`;
+    ${on ? `<p style="margin:0 0 8px"><b>${p.rule}.</b> فاتك يوم؟ عادي، بس متفوّتش يومين ورا بعض.</p>` : ''}<p style="margin:0">${p.desc}</p>
+    <p class="small" style="margin:10px 0 0"><b>المصادر:</b> ${p.src}</p>
+    <p class="small" style="margin:6px 0 0">اليوم بيتحسب من اللي سجّلته فعلًا: التمرين لما تخلّص نص المجموعات، والروتين لما تعمل أكتر من نصه بالعداد.</p></div></details>`;
   if (!on) h += `<h2>كل يوم هتعمل</h2><div class="qcard">${p.quests.map(q => { const x = QUESTS[q](d);
     return `<div class="qrow"><span class="qic">${ic(x.icon)}</span><div class="qmain"><b>${x.title}</b><small>${nr(x.sub)}</small></div></div>`; }).join('')}</div>`;
   if (on) {
@@ -1570,7 +1591,7 @@ function weekMsg(w) {
   const sl = dates.map(x => (S.sleep || {})[x]).filter(x => x != null); if (sl.length) t += `😴 النوم المسجّل: متوسط ${fmt(sl.reduce((a, b) => a + b, 0) / sl.length)} ساعات\n`;
   PROGRAMS.filter(p => isActive(p.id)).forEach(p => { const ps = progStats(p); t += `${p.icon} ${p.name}: اليوم ${ps.day} من ${p.days} • اتحسب ${ps.kept} • 🔥${ps.streak}\n`; });
   const stp = dates.map(stepsOf).filter(Boolean);
-  t += `👣 متوسط الخطوات: ${stp.length ? kfmt(stp.reduce((a, b) => a + b, 0) / stp.length) + ' (Apple Health)' : m.steps || '—'}\n🍽️ الالتزام بالأكل: ${m.food || '—'}/10\n`;
+  t += `👣 متوسط الخطوات: ${stp.length ? kfmt(stp.reduce((a, b) => a + b, 0) / stp.length) : m.steps || '—'}\n🍽️ الالتزام بالأكل: ${m.food || '—'}/10\n`;
   t += `⚡ الطاقة: ${m.energy || '—'}/10 • 😋 الجوع: ${m.hunger || '—'}/10\n😴 النوم: ${m.sleep || '—'} ساعات\n🦒 الرقبة: ${m.neck || '—'}/10\n`;
   t += `🎮 مستوى ${st.level} • رتبة ${st.rank[1]}\n`;
   if (m.note) t += `📝 ${m.note}\n`;
@@ -1673,17 +1694,39 @@ function vMe() {
 }
 function mProfile() {
   const empty = !PROFILE.some(([, rows]) => rows.some(([k]) => pv(k)));
-  const chips = ['age', 'height', 'startW'].map(pv).filter(Boolean);
+  const chips = ['age', 'height', 'sex'].map(pv).filter(Boolean);
   let h = `<div class="card"><div class="profile"><div class="avatar">${ic('user')}</div><div><b style="font-size:19px">بياناتي</b>
-    <div class="pchips">${chips.map(c => `<span class="chip">${esc(c)}</span>`).join('')}</div></div></div></div>`;
+    <div class="pchips">${chips.map(c => `<span class="chip" lang="ar" dir="auto">${esc(c)}</span>`).join('')}</div></div></div></div>`;
   if (empty) return h + `<div class="empty">${ic('up')}<b>بياناتك لسه مش هنا</b><span>استرجع ملف بياناتك من الإعدادات، أو دوس تعديل.</span>
     <button class="btn" id="goSettings">افتح الإعدادات</button></div>`;
-  PROFILE.forEach(([sec, rows], si) => {
-    const list = si === 0 ? rows.filter(r => !['age', 'height', 'startW'].includes(r[0])) : rows;
-    h += `<h2>${sec}</h2><div class="list-plain">${list.map(([k, l]) => {
-      const v = pv(k) || '—', long = v.length > 22;
-      return `<div class="r ${long ? 'col' : ''}"><span class="k">${l}</span><span class="v ${long ? 'wrap' : ''}">${nr(esc(v))}</span></div>`;
-    }).join('')}</div>`;
+  const n = k => num(pv(k).replace(/[^\d.]/g, ''));
+  const ws = Object.keys(S.weights).sort(), sw = startWeight(), cur = ws.length ? S.weights[ws[ws.length - 1]] : sw, ht = n('height');
+  const g = (pv('goal12').match(/\d+(?:\.\d+)?/g) || []).map(Number).filter(x => x > 30 && x < 300).slice(0, 2);
+  const goalTxt = g.length ? g.join('–') : '', goalHi = g.length ? Math.max(...g) : null;
+  // live numbers from your weigh-ins (not typed)
+  if (cur != null) {
+    const lost = sw != null ? sw - cur : 0, bmi = ht ? cur / Math.pow(ht / 100, 2) : null;
+    h += `<div class="tiles"><div class="tile"><b>${fmt(cur)}</b><span>وزنك دلوقتي</span></div>
+      <div class="tile"><b class="${lost > 0 ? 'neg' : lost < 0 ? 'pos' : ''}">${lost > 0 ? '−' : lost < 0 ? '+' : ''}${fmt(Math.abs(lost))}</b><span>من البداية</span></div>
+      <div class="tile"><b>${bmi ? fmt(bmi) : '—'}</b><span>BMI</span></div></div>`;
+    if (goalHi && sw != null && sw > goalHi) {
+      const pct = Math.max(0, Math.min(100, Math.round((sw - cur) / (sw - goalHi) * 100)));
+      h += `<div class="card goalcard"><div class="gl"><span>البداية <b class="ltr">${fmt(sw)}</b></span><span>هدف 12 أسبوع <b class="ltr">${goalTxt}</b></span></div>
+        <div class="xpbar"><i data-k="goal" data-w="${pct}" style="width:0"></i></div>
+        <div class="small" style="margin-top:6px">${pct >= 100 ? 'وصلت لهدفك! 🎉' : `خلّصت ${pct}% من الطريق`}${pv('goalFar') ? ` • الهدف البعيد: <span lang="ar">${esc(pv('goalFar'))}</span>` : ''}</div></div>`;
+    }
+  }
+  const daily = [[n('kcal'), 'سعرات'], [proteinTarget(), 'جم بروتين'], [waterTarget() / 1000, 'لتر مية']].concat(S.stepsOn ? [[STEPS_GOAL, 'خطوة']] : []).filter(([v]) => v);
+  h += `<h2>كل يوم</h2><div class="tiles ${daily.length === 4 ? 't2' : ''}">${daily.map(([v, l]) => `<div class="tile"><b>${v >= 1000 ? kfmt(v) : fmt(v)}</b><span>${l}</span></div>`).join('')}</div>`;
+  const shown = ['age', 'sex', 'height', 'startW', 'bmi', 'goal12', 'goalFar', 'kcal', 'protein', 'water'];
+  const icons = { 'الصحة': 'shield', 'حياتي': 'user', 'أكلي': 'food', 'تمريني': 'dumbbell' };
+  PROFILE.slice(1).forEach(([sec, rows]) => {
+    const list = rows.filter(([k]) => !shown.includes(k) && pv(k));
+    if (!list.length) return;
+    h += `<details class="acc"><summary><span class="ico">${ic(icons[sec] || 'info')}</span>${sec}<span class="chev">${ic('chev')}</span></summary><div class="in"><div class="list-plain flat">${list.map(([k, l]) => {
+      const v = pv(k), long = v.length > 22;
+      return `<div class="r ${long ? 'col' : ''}"><span class="k">${l}</span><span class="v ${long ? 'wrap' : ''}" lang="ar" dir="auto">${esc(v).split(' • ').map(nr).join('<br>')}</span></div>`;
+    }).join('')}</div></div></details>`;
   });
   return h;
 }
@@ -1700,9 +1743,10 @@ function mSettings() {
     <div class="seg">${[['ar', 'العربي'], ['en', 'English']].map(([v, l]) => `<button data-lang="${v}" lang="${v}" class="${(S.lang || 'ar') === v ? 'on' : ''}">${l}</button>`).join('')}</div>
     <div class="field"><label>أول يوم في البرنامج</label><input type="date" id="start" value="${S.start}" style="width:160px;font-size:15px"></div></div>
     <h2>الإشعارات</h2>${notifCard()}
-    <h2>الخطوات • Apple Health</h2>${stepsCard()}
+    <h2>الخطوات</h2>${stepsCard()}
     <h2>بياناتك</h2>
-    <div class="note info"><span class="ic">${ic('info')}</span><span>كل بياناتك وصورك على الموبايل ده بس. احفظ نسخة كل أسبوعين في iCloud Drive.</span></div>
+    ${S.cloud ? '' : `<div class="note info"><span class="ic">${ic('info')}</span><span>كل بياناتك وصورك على الموبايل ده بس. فعّل النسخة على السحابة، أو احفظ نسخة كل أسبوعين في iCloud Drive.</span></div>`}
+    ${cloudCard()}
     <button class="btn ghost" id="exp">${ic('down')}حفظ نسخة احتياطية</button>
     <button class="btn ghost danger" id="resetAll">${ic('undo')}ابدأ من الأول</button>
     <label class="btn ghost">${ic('up')}استرجاع نسخة (أو ملف بياناتك)<input type="file" id="imp" accept=".json,application/json" hidden></label>
@@ -1716,6 +1760,7 @@ BIND.me = () => {
   const st = $('#start'); if (st) st.addEventListener('change', e => { if (e.target.value) { S.start = e.target.value; save(); toast('اتحفظ'); syncPush(); } });
   bindNotif();
   bindSteps();
+  bindCloud();
   const ra = $('#resetAll'); if (ra) ra.addEventListener('click', resetSheet);
   const ex = $('#exp'); if (ex) ex.addEventListener('click', exportData);
   const im = $('#imp'); if (im) im.addEventListener('change', importData);
@@ -1744,68 +1789,119 @@ function vExi(k) {
 }
 BIND.exi = () => startFlip();
 
-// ------------------------------------------------------------------ steps (from Apple Health, sent by an iPhone Shortcut to the RANK UP server)
-const STEPS_GOAL = 7000, SHORTCUT = 'RANK UP Steps';
+// ------------------------------------------------------------------ steps (optional task: type today's steps from the Health app)
+const STEPS_GOAL = 7000;
 const stepsOf = d => +(S.steps || {})[d] || 0;
 const kfmt = n => Math.round(n).toLocaleString('en-US');
-const runShortcut = () => 'shortcuts://run-shortcut?name=' + encodeURIComponent(SHORTCUT);
-function newStepsKey() { const a = new Uint8Array(18); crypto.getRandomValues(a); return btoa(String.fromCharCode(...a)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); }
-let stepsBusy = false;
-async function fetchSteps(loud) {
-  if (!S.stepsOn || !S.stepsKey || !self.PUSH_URL || stepsBusy) return;
-  stepsBusy = true;
-  try {
-    const r = await pushFetch('/steps/get', { key: S.stepsKey }); if (!r.ok) throw new Error('server ' + r.status);
-    const items = ((await r.json()).items || []).filter(x => x.at > (S.stepsAt || 0)).sort((a, b) => a.at - b.at);
-    if (items.length) {   // newer readings win (a reading is the total of that day so far)
-      S.steps = S.steps || {};
-      items.forEach(x => { S.steps[iso(new Date(x.at))] = Math.round(+x.steps || 0); S.stepsAt = x.at; });
-      save(); if (['today', 'me'].includes(route.split(':')[0]) && !$('.sheet-bg')) render(true);
-    }
-    if (loud) toast(items.length ? `وصل ${kfmt(stepsOf(today()))} خطوة ✓` : 'مفيش قراءة جديدة من الاختصار');
-  } catch (e) { if (loud) toast('مقدرتش أوصل للسيرفر'); }
-  stepsBusy = false;
-}
 function stepsSheet(d) {
   const v = stepsOf(d);
-  sheet(`<h3 class="sh-t">خطوات ${d === today() ? 'النهارده' : nice(d)}</h3><p class="small">الهدف ${kfmt(STEPS_GOAL)} خطوة • بتيجي لوحدها من Apple Health، أو اكتبها بإيدك.</p>
+  sheet(`<h3 class="sh-t">خطوات ${d === today() ? 'النهارده' : nice(d)}</h3><p class="small">الهدف ${kfmt(STEPS_GOAL)} خطوة • انسخ الرقم من تطبيق Health</p>
     <div class="winput"><input id="stIn" inputmode="numeric" placeholder="—" value="${v || ''}"><button class="btn" id="stSave">حفظ</button></div>
-    ${S.stepsKey && d === today() ? `<a class="btn ghost" href="${runShortcut()}">${ic('walk')}حدّث من Apple Health</a>` : ''}
     ${v ? `<button class="tlink muted" id="stDel" style="width:100%;justify-content:center">${ic('trash')}امسح</button>` : ''}`, (m, close) => {
+    const inp = m.querySelector('#stIn'); setTimeout(() => inp.focus(), 250);
     m.querySelector('#stSave').addEventListener('click', () => {
-      const x = num(m.querySelector('#stIn').value.replace(/[,،٬\s]/g, '')); if (x == null || x < 0 || x > 150000) return toast('اكتب رقم صح');
+      const x = num(inp.value.replace(/[,،٬\s]/g, '')); if (x == null || x < 0 || x > 150000) return toast('اكتب رقم صح');
       (S.steps = S.steps || {})[d] = Math.round(x); save(); close(); render(true);
     });
     const del = m.querySelector('#stDel'); if (del) del.addEventListener('click', () => { delete S.steps[d]; save(); close(); render(true); });
   });
 }
-function stepsCard() {
-  if (!S.stepsOn) return `<div class="card"><p class="small" style="margin-top:0">خطواتك من Apple Health (والساعة المربوطة بيه) تتسجّل هنا لوحدها، عن طريق اختصار صغير بتعمله مرة واحدة.</p>
-    <button class="btn" id="stOn">${ic('walk')}اربط الخطوات</button></div>`;
-  const url = self.PUSH_URL + '/steps', last = S.stepsAt ? new Date(S.stepsAt) : null;
-  return `<div class="card">
-    <p class="small" style="margin-top:0">${last ? `آخر قراءة: <b class="ltr">${kfmt(stepsOf(iso(last)))}</b> خطوة • ${nice(iso(last))} <span class="ltr">${pad(last.getHours())}:${pad(last.getMinutes())}</span>` : 'لسه موصلش خطوات. اعمل الاختصار تحت.'}</p>
-    <details class="acc" ${last ? '' : 'open'}><summary><span class="ico">${ic('rules')}</span>اعمل الاختصار (مرة واحدة)<span class="chev">${ic('chev')}</span></summary><div class="in">
-      <ol class="steps-ol guide">
-        <li>في تطبيق Shortcuts اعمل اختصار جديد واسمه بالظبط:<span class="kbd">${SHORTCUT}</span></li>
-        <li>أضف:<span class="kbd">Find Health Samples</span>واختار:<span class="kbd">Steps</span><span class="kbd">Start Date is Today</span><span class="kbd">Group By: Day</span></li>
-        <li>أضف:<span class="kbd">Get Contents of URL</span>حط فيه الرابط اللي تحت، واختار:<span class="kbd">Method: POST</span><span class="kbd">Request Body: JSON</span>وزوّد خانتين:<span class="kbd">key (Text) = الكود</span><span class="kbd">steps (Number) = Health Samples</span></li>
-        <li>شغّله مرة، وارجع هنا دوس «تأكد».</li>
-        <li>عشان يشتغل لوحده كل يوم، في Automation اختار:<span class="kbd">Time of Day • 9:00 PM • Daily</span><span class="kbd">Run Immediately</span><span class="kbd">Run Shortcut • ${SHORTCUT}</span></li>
-      </ol>
-      <div class="copyrow"><span>الرابط</span><code>${url}</code><button class="iconbtn" data-copy="${url}" aria-label="انسخ">${ic('copy')}</button></div>
-      <div class="copyrow"><span>الكود</span><code>${S.stepsKey}</code><button class="iconbtn" data-copy="${S.stepsKey}" aria-label="انسخ">${ic('copy')}</button></div>
-      <p class="small">لو الرقم طلع الضعف (الساعة والموبايل بيتجمعوا)، زوّد في خطوة 2 فلتر <span class="ltr">Source</span> وخليه جهاز واحد.</p></div></details>
-    <a class="btn ghost" href="${runShortcut()}">${ic('play')}شغّل الاختصار</a>
-    <button class="btn ghost" id="stCheck">${ic('down')}تأكد من الخطوات</button>
-    <button class="tlink muted" id="stOff" style="width:100%;justify-content:center">${ic('x')}وقّف الخطوات</button></div>`;
-}
+const stepsCard = () => `<div class="card"><div class="nrow" style="border:0;padding:0"><label class="switch"><input type="checkbox" id="stToggle" ${S.stepsOn ? 'checked' : ''}><span></span></label>
+    <div class="nlab"><b>مهمة الخطوات</b><small>هدف ${kfmt(STEPS_GOAL)} خطوة في اليوم • بتكتبها بإيدك</small></div></div></div>`;
 function bindSteps() {
-  const on = $('#stOn'); if (on) on.addEventListener('click', () => { S.stepsOn = true; S.stepsKey = S.stepsKey || newStepsKey(); save(); render(true); });
-  const ck = $('#stCheck'); if (ck) ck.addEventListener('click', () => fetchSteps(true));
-  const off = $('#stOff'); if (off) off.addEventListener('click', () => { if (ask('توقف الخطوات؟ اللي اتسجّل هيفضل.')) { S.stepsOn = false; save(); render(true); } });
-  $$('[data-copy]').forEach(b => b.addEventListener('click', () => copyText(b.dataset.copy, 'اتنسخ ✓')));
+  const t = $('#stToggle'); if (t) t.addEventListener('change', () => { S.stepsOn = t.checked; save(); toast(t.checked ? 'هتلاقيها في مهام النهارده' : 'اتشالت من المهام'); });
 }
+
+// ------------------------------------------------------------------ cloud backup (encrypted on the phone, the server only keeps the locked copy)
+// Your password makes two things on the phone: where the copy is kept, and the key that locks it. The password itself never leaves the phone.
+const b64 = buf => new Promise(r => { const fr = new FileReader(); fr.onload = () => r(String(fr.result).split(',')[1] || ''); fr.readAsDataURL(new Blob([buf])); });
+const unb64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+async function cloudKeys(pw) {
+  const e = new TextEncoder(), base = await crypto.subtle.importKey('raw', e.encode(pw), 'PBKDF2', false, ['deriveBits']);
+  const bits = async salt => new Uint8Array(await crypto.subtle.deriveBits({ name: 'PBKDF2', salt: e.encode(salt), iterations: 250000, hash: 'SHA-256' }, base, 256));
+  return { id: [...await bits('rankup-cloud-id')].map(x => x.toString(16).padStart(2, '0')).join(''), k: await b64(await bits('rankup-cloud-key')) };
+}
+async function seal(obj, k) {
+  const key = await crypto.subtle.importKey('raw', unb64(k), 'AES-GCM', false, ['encrypt']), iv = crypto.getRandomValues(new Uint8Array(12));
+  return await b64(iv) + '.' + await b64(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, new TextEncoder().encode(JSON.stringify(obj))));
+}
+async function unseal(str, k) {
+  const [iv, ct] = str.split('.'), key = await crypto.subtle.importKey('raw', unb64(k), 'AES-GCM', false, ['decrypt']);
+  return JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: unb64(iv) }, key, unb64(ct))));
+}
+async function backupData() {   // everything + the photos in your list (never the cloud key itself)
+  const ids = new Set((S.photos || []).map(p => p.id));
+  const photosData = (await pall().catch(() => [])).filter(p => ids.has(p.id));
+  return Object.assign({}, S, { photosData, cloud: undefined });
+}
+async function applyBackup(s, cloud) {   // replaces everything on this phone, then reopens the app
+  const photos = s.photosData || []; delete s.photosData;
+  await Promise.all(photos.map(pput));
+  s.cloud = cloud || S.cloud || null;
+  localStorage.setItem(KEY, JSON.stringify(s));
+  location.reload();
+}
+let cloudBusy = false;
+async function cloudSync(force) {   // weekly by itself, or now when asked
+  const c = S.cloud; if (!c || !self.PUSH_URL || cloudBusy) return;
+  if (!force && c.at && diffDays(today(), c.at) < 7) return;
+  cloudBusy = true;
+  try {
+    const r = await pushFetch('/backup/put', { id: c.id, data: await seal(await backupData(), c.k) });
+    if (!r.ok) throw new Error('server ' + r.status);
+    c.at = today(); S.lastBackup = today(); save();
+    if (force) toast('اتعملت نسخة على السحابة ✓'); else if (route === 'me') render(true);
+  } catch (e) { if (force) toast('مقدرتش أعمل النسخة. اتأكد من النت'); report('cloud', e); }
+  cloudBusy = false;
+}
+function cloudCard() {
+  const c = S.cloud;
+  if (!c) return `<div class="card"><b>نسخة على السحابة</b>
+    <p class="small" style="margin:4px 0 10px">كل أسبوع لوحدها: كل بياناتك وصورك، متقفولة بكلمة سر انت بس اللي تعرفها. لو غيّرت الموبايل، اكتب نفس كلمة السر وهترجعلك.</p>
+    <input class="pw" id="cbPw" type="password" placeholder="كلمة سر (8 حروف على الأقل)" autocomplete="new-password">
+    <button class="btn" id="cbOn">${ic('up')}فعّل (أو رجّع نسختك)</button>
+    <p class="small" style="margin-bottom:0">لو نسيت كلمة السر، محدش يقدر يفتح النسخة. اكتبها في مكان آمن.</p></div>`;
+  return `<div class="card"><b>نسخة على السحابة ✓</b>
+    <p class="small" style="margin:4px 0 10px">${c.at ? 'آخر نسخة: ' + nice(c.at) : 'أول نسخة هتتعمل دلوقتي'} • بتتعمل لوحدها كل أسبوع</p>
+    <button class="btn ghost" id="cbNow">${ic('up')}اعمل نسخة دلوقتي</button>
+    <button class="tlink muted" id="cbOff" style="width:100%;justify-content:center">${ic('x')}وقّف وامسح النسخة من السحابة</button></div>`;
+}
+function bindCloud() {
+  const on = $('#cbOn');
+  if (on) on.addEventListener('click', async () => {
+    const pw = $('#cbPw').value; if (pw.length < 8) return toast('كلمة السر 8 حروف على الأقل');
+    on.disabled = true; toast('لحظة...');
+    try {
+      const keys = await cloudKeys(pw);
+      const r = await pushFetch('/backup/get', { id: keys.id });
+      if (r.ok) {   // there is already a copy with this password (a new phone?)
+        const { data, at } = await r.json();
+        let s = null; try { s = await unseal(data, keys.k); } catch (e) { s = null; }
+        if (s && ask(`لقيت نسخة بكلمة السر دي من يوم ${nice(iso(new Date(at)))}. ترجّعها مكان بياناتك الحالية؟`)) return applyBackup(s, Object.assign(keys, { at: today() }));
+        if (!ask('هتتعمل نسخة جديدة مكان القديمة اللي على السحابة. تكمّل؟')) { on.disabled = false; return; }
+      } else if (r.status !== 404) throw new Error('server ' + r.status);
+      S.cloud = keys; save(); render(true); cloudSync(true);
+    } catch (e) { toast('مفيش نت أو السيرفر مش راد'); report('cloud-on', e); on.disabled = false; }
+  });
+  const now = $('#cbNow'); if (now) now.addEventListener('click', () => { toast('لحظة...'); cloudSync(true); });
+  const off = $('#cbOff');
+  if (off) off.addEventListener('click', async () => {
+    if (!ask('توقف النسخة على السحابة؟ النسخة اللي هناك هتتمسح.')) return;
+    try { await pushFetch('/backup/del', { id: S.cloud.id }); } catch (e) { /* offline: it expires by itself */ }
+    S.cloud = null; save(); render(true); toast('اتوقفت');
+  });
+}
+
+// ------------------------------------------------------------------ neck pain alert (a week of pain 5+ → see a physiotherapist)
+function painAlert(t) {
+  if (S.painAck && diffDays(t, S.painAck) < 7) return false;
+  const r = [...Array(7)].map((_, i) => addDays(t, -i)).map(d => {
+    const p = (S.pain || {})[d]; if (p != null) return p >= 5;
+    const l = S.logs[d]; return l && l.neck ? l.neck !== 'g' : null;   // the neck check before a workout (yellow = 5–6, red = 7–10)
+  }).filter(x => x != null);
+  return r.length >= 3 && r.every(Boolean);
+}
+const painCard = () => `<div class="note bad"><span class="ic">${ic('shield')}</span><span><b>رقبتك بتوجعك بقالها أسبوع</b><br>كل تقييماتك 5 أو أكتر. اكشف عند دكتور علاج طبيعي، وخلّي التمرين خفيف لحد ما تكشف. لو في تنميل أو ضعف في دراعك، روح فورًا.</span><button class="go" id="painOk">حاضر</button></div>`;
 
 // ------------------------------------------------------------------ undo a quick task, start everything over
 function undoQuest(id, d) {
@@ -1824,7 +1920,7 @@ function resetSheet() {
     m.querySelector('#rsBackup').addEventListener('click', exportData);
     m.querySelector('#rsGo').addEventListener('click', async () => {
       if (!ask('متأكد؟ مش هترجع غير من نسخة احتياطية.')) return;
-      const keep = { profile: S.profile, theme: S.theme, notif: S.notif, lang: S.lang, stepsOn: S.stepsOn, stepsKey: S.stepsKey, stepsAt: S.stepsAt, lastBackup: S.lastBackup };
+      const keep = { profile: S.profile, theme: S.theme, notif: S.notif, lang: S.lang, stepsOn: S.stepsOn, cloud: S.cloud, lastBackup: S.lastBackup };
       try { (await pall()).forEach(p => pdel(p.id)); } catch (e) { /* no photos */ }
       localStorage.setItem(KEY, JSON.stringify(Object.assign(keep, { start: m.querySelector('#rsStart').value || today() })));
       S = load(); QUEUE.length = 0; Object.keys(ANIM).forEach(k => delete ANIM[k]); qDay = null;
@@ -1870,7 +1966,7 @@ function exportData() {   // backup = all data + the photos
   const ids = new Set((S.photos || []).map(p => p.id));
   pall().catch(() => []).then(all => all.filter(p => ids.has(p.id))).then(photosData => {   // only photos that are in your list
     const name = 'rankup-backup-' + today() + '.json';
-    const blob = new Blob([JSON.stringify(Object.assign({}, S, { photosData }))], { type: 'application/json' });
+    const blob = new Blob([JSON.stringify(Object.assign({}, S, { photosData, cloud: undefined }))], { type: 'application/json' });
     const file = new File([blob], name, { type: 'application/json' });
     S.lastBackup = today(); save();
     if (navigator.canShare && navigator.canShare({ files: [file] })) return navigator.share({ files: [file] }).catch(() => {});
@@ -1884,10 +1980,7 @@ function importData(e) {
     const s = JSON.parse(t);
     if (!s || !s.start || !s.logs) throw new Error('bad');
     if (!ask('ده هيستبدل كل البيانات الحالية بالنسخة دي. تكمّل؟')) return;
-    const photos = s.photosData || []; delete s.photosData;
-    return Promise.all(photos.map(pput)).then(() => {
-      localStorage.setItem(KEY, JSON.stringify(s)); S = load(); applyTheme(); toast('اترجعت'); meTab = 'profile'; render();
-    });
+    toast('اترجعت'); return applyBackup(s);
   }).catch(() => toast('الملف ده مش نسخة صح'));
 }
 // screen stays on during a workout (where the phone supports it)
@@ -1898,7 +1991,7 @@ function keepAwake(on) {
   if (on && !wake) navigator.wakeLock.request('screen').then(l => { wake = l; l.addEventListener('release', () => { wake = null; }); }).catch(() => {});
   if (!on && wake) { wake.release().catch(() => {}); wake = null; }
 }
-document.addEventListener('visibilitychange', () => { if (document.visibilityState !== 'visible') return; if (wantWake) keepAwake(true); fetchSteps(); });
+document.addEventListener('visibilitychange', () => { if (document.visibilityState !== 'visible') return; if (wantWake) keepAwake(true); });
 // short beep when rest ends (iPhone allows sound only after the first tap)
 let actx = null;
 document.addEventListener('pointerdown', () => {
@@ -1952,7 +2045,7 @@ function notifCard() {
     <button class="tlink muted" id="nOff" style="width:100%;justify-content:center">${ic('x')}وقّف كل الإشعارات</button>
     <div class="small ltr" id="nStatus" style="text-align:center;font-size:11.5px"></div></div>`;
 }
-const APP_VERSION = '2026.11.30-b';
+const APP_VERSION = '2026.11.30-c';
 // send a short error report to the push server (no personal data), so problems on the phone can be found
 function report(step, e, info = '') {
   if (!self.PUSH_URL) return;
@@ -2045,4 +2138,4 @@ render();
 openFromLink();
 if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(() => {});
 setTimeout(syncPush, 3000);
-setTimeout(fetchSteps, 1200);   // keep the server's copy of your reminder times up to date
+setTimeout(cloudSync, 4000);   // weekly cloud backup (when it's on)   // keep the server's copy of your reminder times up to date
