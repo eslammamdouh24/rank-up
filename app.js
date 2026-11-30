@@ -139,7 +139,7 @@ const num = v => { const x = parseFloat(String(v == null ? '' : v).replace(',', 
 const fmt = x => (Math.round(x * 10) / 10).toString();
 const $ = s => document.querySelector(s);
 const $$ = s => document.querySelectorAll(s);
-const img = (name, n = 0) => name === 'chin_tuck' ? `img/chin_tuck_${n}.svg` : `img/${name}_${n}.jpg`;
+const img = (name, n = 0) => name === 'chin_tuck' || name === 'wall_angel' ? `img/${name}_${n}.svg` : `img/${name}_${n}.jpg`;
 // a picture that switches between the start and the end position
 const media = (name, title = '', sub = '', cls = '') => name
   ? `<div class="media flipper ${cls}"><span class="chip glass cap">البداية</span><img class="a" src="${img(name)}" alt=""><img class="b" src="${img(name, 1)}" alt="">
@@ -328,6 +328,18 @@ const TROPHIES = [
   ['goal', '🎯', 'الهدف', 'نزلت 8 كيلو', s => s.lost >= 8],
   ['rankS', '⭐', 'رتبة S', 'مستوى 27', s => s.level >= 27],
   ['all12', '👑', 'الأسطورة', '12 أسبوع كاملين', s => s.fullWeeks >= 12],
+  ['neck10', '🛡️', 'رقبة قوية', 'روتين الرقبة 10 مرات', s => s.neckDays >= 10],
+  ['perfect7', '⭐', '7 أيام مثالية', 'في أي برنامج', s => s.perfectAll >= 7],
+  ['r1', '🌱', 'بدأ الرحلة', 'أول يوم في الـ 66', s => s.prog.reset66.kept >= 1],
+  ['r7', '🔥', 'أسبوع حديد', '7 أيام في الـ 66', s => s.prog.reset66.kept >= 7],
+  ['r21', '🧱', 'العادة بتتبني', '21 يوم في الـ 66', s => s.prog.reset66.kept >= 21],
+  ['r33', '⚔️', 'نص الطريق', '33 يوم في الـ 66', s => s.prog.reset66.kept >= 33],
+  ['r50', '🌊', 'مبيوقفش', '50 يوم في الـ 66', s => s.prog.reset66.kept >= 50],
+  ['all66', '🦅', 'اتولد من جديد', 'خلّصت الـ 66 يوم', () => !!(progState('reset66') || {}).done],
+  ['p_posture30', '🦒', 'رقبة حديد', 'خلّصت برنامج الرقبة', () => !!(progState('posture30') || {}).done],
+  ['p_walk30', '🚶', 'المشّاء الحقيقي', 'خلّصت تحدي المشي', () => !!(progState('walk30') || {}).done],
+  ['p_sleep21', '🌙', 'سيد النوم', 'خلّصت نوم أحسن', () => !!(progState('sleep21') || {}).done],
+  ['p_fuel14', '🍗', 'وقوده نضيف', 'خلّصت وقود نضيف', () => !!(progState('fuel14') || {}).done],
 ];
 const needFor = l => 50 + 25 * l;
 function levelFrom(xp) { let l = 1, rest = xp; while (l < 50 && rest >= needFor(l)) { rest -= needFor(l); l++; } return { level: l, into: rest, need: needFor(l) }; }
@@ -379,16 +391,18 @@ function stats() {
   for (let i = 1; i <= 12 + totalShiftWeeks(); i++) { run = (wk[i] || 0) >= 3 ? run + 1 : 0; bestStreak = Math.max(bestStreak, run); }
   let wBest = 0, wRun = 0, pd = null;
   wds.forEach(d => { wRun = pd && diffDays(d, pd) === 1 ? wRun + 1 : 1; wBest = Math.max(wBest, wRun); pd = d; });
+  const g = gameStats(); xp += g.gxp;
   const lv = levelFrom(xp);
   const latest = wds.length ? S.weights[wds[wds.length - 1]] : null, sw = startWeight();
-  return Object.assign({ xp, prs, workouts, full, smart, walks, reports, fullWeeks, photos, proteinDays, streak, bestStreak, wBest, latest,
+  return Object.assign(g, { xp, prs, workouts, full, smart, walks, reports, fullWeeks, photos, proteinDays, streak, bestStreak, wBest, latest,
     meas: S.meas.length, lost: latest != null && sw != null ? sw - latest : 0, rank: rankOf(lv.level) }, lv);
 }
 const rankBadge = (r, cls = '') => `<div class="rank ${cls}" style="--c1:${r[3]};--c2:${r[4]}">${r[1]}</div>`;
 function playerBar(s) {
+  const best = Math.max(s.streak, ...PROGRAMS.filter(p => isActive(p.id)).map(p => s.prog[p.id].streak));
   return `<button class="player" data-go="trophies">${rankBadge(s.rank)}<div class="pinfo">
-    <div class="lvl"><b>LV ${s.level}</b><span class="rn">${s.rank[2]}</span>${s.streak ? `<span class="streak">${ic('flame')}${s.streak}</span>` : ''}</div>
-    <div class="xpbar"><i style="width:${Math.round(s.into / s.need * 100)}%"></i></div>
+    <div class="lvl"><b>LV ${s.level}</b><span class="rn">«${playerTitle()}»</span>${best ? `<span class="streak">${ic('flame')}${best}</span>` : ''}</div>
+    <div class="xpbar"><i data-k="xp" data-w="${Math.round(s.into / s.need * 100)}" style="width:0"></i></div>
     <div class="xpt"><span class="ltr">${s.into} / ${s.need} XP</span> للمستوى الجاي</div></div></button>`;
 }
 const QUEUE = [];
@@ -406,7 +420,15 @@ function award() {
     QUEUE.push(r[1] !== old[1] ? { badge: r, t: 'رتبة جديدة!', sub: `رتبة ${r[1]} • ${r[2]}` } : { lv: 1, t: '<span class="ltr">LEVEL UP</span>', sub: 'وصلت مستوى ' + s.level });
     S.seenLevel = s.level;
   }
-  TROPHIES.forEach(t => { if (!S.trophies[t[0]] && t[4](s)) { S.trophies[t[0]] = today(); QUEUE.push({ e: t[1], t: t[2], sub: 'كأس جديد • ' + t[3] }); } });
+  PROGRAMS.forEach(p => {   // finished programs + "day counted" celebrations
+    const st = progState(p.id); if (!isActive(p.id)) return;
+    if (diffDays(today(), st.start) + 1 > p.days) { st.done = addDays(st.start, p.days - 1); return; }
+    const ds = dayStatus(p, today()), day = diffDays(today(), st.start) + 1;
+    if (keptSt(ds) && st.cele !== today()) { st.cele = today(); QUEUE.push({ e: p.icon, t: `اليوم ${day} اتحسب ✅`, sub: p.name + ` • فاضل ${p.days - day} يوم` }); }
+    if (ds === 'perfect' && st.celeP !== today() && p.quests.length > 1) { st.celeP = today(); QUEUE.push({ e: '⭐', t: 'يوم مثالي!', sub: p.name + ' • كل المهام' }); }
+  });
+  const s2 = stats();
+  TROPHIES.forEach(t => { if (!S.trophies[t[0]] && t[4](s2)) { S.trophies[t[0]] = today(); QUEUE.push({ e: t[1], t: t[2], sub: 'كأس جديد • ' + t[3] }); } });
   save(); showQueue();
 }
 function showQueue() {
@@ -417,6 +439,7 @@ function showQueue() {
   m.innerHTML = `<div class="mbox">${top}<div class="mtt">${q.t}</div><div class="mss">${q.sub}</div><button class="btn gold">يلا!</button></div>`;
   m.querySelector('button').addEventListener('click', () => { m.remove(); showQueue(); });
   document.body.appendChild(m);
+  burst();
   if (navigator.vibrate) navigator.vibrate(80);
 }
 function xpPop(n) {
@@ -439,8 +462,8 @@ function sheet(html, onMount) {
 }
 
 // ------------------------------------------------------------------ routing (each screen remembers where you scrolled)
-const NAV = { today: ['dumbbell', 'النهارده'], progress: ['chart', 'تقدّمي'], trophies: ['trophy', 'الإنجازات'], me: ['user', 'أنا'] };
-const TAB_OF = { flow: 'today', meas: 'progress', edit: 'me' };
+const NAV = { today: ['dumbbell', 'النهارده'], progress: ['chart', 'تقدّمي'], trophies: ['target', 'الرحلة'], me: ['user', 'أنا'] };
+const TAB_OF = { flow: 'today', workout: 'today', play: 'today', prog: 'trophies', meas: 'progress', edit: 'me' };
 let exiFrom = 'me';
 let route = 'today';
 const scrollMem = {};
@@ -451,7 +474,10 @@ $$('nav button').forEach(b => {
 function go(r, opt = {}) {
   if (r.startsWith('exi:') && !route.startsWith('exi:')) exiFrom = route;
   scrollMem[route] = window.scrollY;
+  $$('.sheet-bg').forEach(m => { m.classList.remove('open'); setTimeout(() => m.remove(), 220); });   // a sheet never outlives its screen
+  const base = route.split(':')[0];
   route = r; stopTimers(); render();
+  if (r.split(':')[0] !== base || r.startsWith('prog') || r.startsWith('exi')) { const a = $('#app'); a.classList.remove('enter'); void a.offsetWidth; a.classList.add('enter'); }
   window.scrollTo(0, opt.top || r.startsWith('flow') ? 0 : (scrollMem[r] || 0));
 }
 function render(keepScroll) {
@@ -459,13 +485,14 @@ function render(keepScroll) {
   const [name, arg] = route.split(':');
   const tab = name === 'exi' ? (TAB_OF[exiFrom.split(':')[0]] || exiFrom.split(':')[0]) : (TAB_OF[name] || name);
   $$('nav button').forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
-  document.body.classList.toggle('focus', name === 'flow');
-  keepAwake(name === 'flow');
-  const v = { today: vToday, flow: vFlow, progress: vProgress, meas: vMeas, me: vMe, edit: vEdit, exi: vExi, trophies: vTrophies }[name] || vToday;
+  document.body.classList.toggle('focus', name === 'flow' || name === 'play');
+  keepAwake(name === 'flow' || name === 'play');
+  const v = { today: vToday, workout: vWorkout, flow: vFlow, play: vPlay, prog: vProg, progress: vProgress, meas: vMeas, me: vMe, edit: vEdit, exi: vExi, trophies: vJourney }[name] || vToday;
   $('#app').innerHTML = v(arg);
   $$('#app [data-go]').forEach(el => el.addEventListener('click', () => { if (el.dataset.ptab) progTab = el.dataset.ptab; go(el.dataset.go); }));
   const b = BIND[name]; if (b) b(arg);
   if (keepScroll) window.scrollTo(0, y);
+  animateIn();
   award();
 }
 const BIND = {};
@@ -506,28 +533,15 @@ function row(i, st, log, w, nextIdx) {
   }
   return `<li class="${dn ? 'done' : ''} ${i === nextIdx ? 'next' : ''}" data-go="flow:${i}">${th}<span class="nm">${t}${tag}<small>${sub}</small></span><span class="st">${dn ? ic('check') : ''}</span></li>`;
 }
-function vToday() {
+function vWorkout() {
   const d = today(), w0 = weekOf(d), w = progWeek(d), type = currentType(d), s = stats();
   let h = `<div class="topbar"><div><div class="brand">RANK UP</div><div class="d">${nice(d)}</div></div><button class="chip" id="weekChip">${ic('cal')}أسبوع ${w} من 12${isRepeat(d) ? ' • تكرار' : ''}</button></div>`;
-  h += playerBar(s);
-  if (w0 < 1) h += `<p class="small center" style="margin:10px 0 0">البرنامج بيبدأ ${nice(S.start)} • تقدر تجرّب من دلوقتي</p>`;
-  if (s.workouts >= 1 && (!S.lastBackup || diffDays(d, S.lastBackup) >= 14))
-    h += `<div class="note warn"><span class="ic">${ic('save')}</span><span>بقالك أسبوعين من غير نسخة احتياطية</span><button class="go" id="backupNow">احفظ</button></div>`;
+  h = `<button class="back" data-go="today">${ic('back')}النهارده</button>` + h.replace('<div class="topbar">', '<div class="topbar" style="margin-top:4px">');
+  if (w0 < 1) h += `<p class="small center" style="margin:10px 0 0">برنامج الجيم بيبدأ ${nice(S.start)} • تقدر تجرّب من دلوقتي</p>`;
 
-  if (!type) {   // walk / rest day
-    const wd = parseD(d).getDay(), walk = wd === 0 || wd === 2;
-    const walked = (S.acts || []).filter(a => a.d === d && a.type === 'walk').reduce((t, a) => t + (+a.min || 0), 0);
-    h += `<div class="quest" style="--bg-img:url(${img('Walking_Treadmill')})">
-      <span class="chip glass lab">${ic('target')}مهمة النهارده</span>
-      <div class="t">${walk ? 'امشي' : 'يوم راحة'}</div>
-      <div class="meta"><span class="chip glass">${ic('walk')}${walk ? 'على الأقل 30 دقيقة' : 'مشي خفيف لو حابب'}</span><span class="chip gold">${ic('bolt')}كل ما تمشي أكتر XP أكتر</span></div>
-      <button class="btn ${walked ? 'ok' : 'white'}" id="walk">${walked ? ic('check') + `مشيت ${walked} دقيقة` : ic('walk') + 'سجّل المشي'}</button></div>`;
-    h += foodCard(d);
-    h += actsBlock(d);
-    h += '<h2>مهام صغيرة</h2>';
-    h += `<button class="task" data-go="progress" data-ptab="weight">${ic('scale')}<span>سجّل وزنك النهارده</span>${S.weights[d] ? `<span class="ok-ic">${ic('check')}</span>` : xpT(10)}</button>`;
-    if (wd === 4) h += `<button class="task" data-go="progress" data-ptab="week">${ic('msg')}<span>ابعت متابعة الأسبوع</span>${xpT(30)}</button>`;
-    h += `<button class="task" data-pick="${rotation(w)[0]}">${ic('dumbbell')}<span>اتمرنت النهارده برضه؟</span>${ic('chev')}</button>`;
+  if (!type) {   // not a gym day: offer to train anyway
+    h += `<div class="empty">${ic('dumbbell')}<b>النهارده مش يوم جيم</b><span>لو عايز تتمرن برضه اختار التمرين</span>
+      <button class="btn" data-pick="${rotation(w)[0]}">${ic('play')}${en(LABEL[rotation(w)[0]])}</button></div>`;
     return h;
   }
 
@@ -545,19 +559,17 @@ function vToday() {
     ${started(d) && !finished ? `<button class="qlink" id="cancelW">${ic('x')}إلغاء التمرين</button>`
       : !sch && log && log.w ? `<button class="qlink" id="closeW">${ic('x')}اقفل التمرين (رجوع ليوم ${parseD(d).getDay() === 0 || parseD(d).getDay() === 2 ? 'المشي' : 'الراحة'})</button>` : ''}</div>`;
   const group = (title, ids) => `<h2>${title}</h2><ul class="tl">${ids.map(i => row(i, steps[i], log, w, nextIdx)).join('')}</ul>`;
-  h += foodCard(d);
   h += group('قبل التمرين', [0, 1]);
   h += group(`التمارين • ${exIdx.length}`, exIdx);
   h += `<button class="addrow" id="addEx">${ic('plus')}أضف تمرين</button>`;
   h += group('بعد التمرين', [steps.length - 3, steps.length - 2]);
-  h += actsBlock(d);
   if (!started(d)) {
     const other = (w <= 8 ? ['A', 'B'] : ['U', 'L']).find(x => x !== type);
     h += `<p class="center"><button class="tlink" data-pick="${other}">${ic('swap')}بدّل لـ ${en(LABEL[other])}</button></p>`;
   }
   return h;
 }
-BIND.today = () => {
+BIND.workout = () => {
   const d = today();
   const sb = $('#startBtn');
   if (sb) sb.addEventListener('click', () => {
@@ -574,6 +586,369 @@ BIND.today = () => {
   bindFood(d);
   const wc = $('#weekChip'); if (wc) wc.addEventListener('click', weekSheet);
 };
+
+// ================================================================== ROUTINES (guided player: big picture, countdown, auto-next, beep)
+const NECK = [
+  ['chin_tuck', 'شد الدقن لورا', 'Chin Tucks', '10 مرات: رجّع دقنك لورا بخط مستقيم واثبت 3 ثواني', 45],
+  ['Isometric_Neck_Exercise_-_Front_And_Back', 'ضغط الرقبة قدام وورا', 'Neck Isometrics', 'زق راسك في إيدك بقوة خفيفة والراس ثابتة مبتتحركش • 5 ثواني × 5 لكل اتجاه', 60],
+  ['Isometric_Neck_Exercise_-_Sides', 'ضغط الرقبة للجناب', 'Side Isometrics', 'نفس الفكرة لكل ناحية • 5 ثواني × 5', 60, true],
+  ['Shoulder_Circles', 'لف الكتف لورا', 'Shoulder Rolls', 'لف بطيء لورا ولتحت', 30],
+  ['Band_Pull_Apart', 'فتح الباند', 'Band Pull-Apart', '15 مرة ببطء • مفيش باند؟ افرد دراعاتك وضم لوحي الكتف لورا', 45],
+  ['wall_angel', 'الملاك على الحيطة', 'Wall Angels', 'ضهرك ومؤخرتك على الحيطة • ارفع دراعاتك ونزّلها لازقة في الحيطة لحد ما تقدر من غير ألم • 10 مرات', 60],
+  ['Superman', 'سوبرمان', 'Superman', 'نام على بطنك وارفع دراعاتك ورجليك شوية • اثبت 3 ثواني • عينك على الأرض • 8 مرات', 45],
+  ['Dynamic_Chest_Stretch', 'فتح الصدر', 'Chest Opener', 'افتح دراعاتك لورا بهدوء • 10 مرات', 30],
+  ['Side_Neck_Stretch', 'جانب الرقبة', 'Side Neck Stretch', 'ميّل راسك بهدوء، إيدك بتسند بس • 30 ثانية كل ناحية', 60, true],
+  ['Chin_To_Chest_Stretch', 'الرقبة من ورا', 'Chin to Chest', 'نزّل دقنك لصدرك بهدوء • 30 ثانية', 30],
+];
+const BREAK = [
+  ['chin_tuck', 'شد الدقن لورا', 'Chin Tucks', '8 مرات واثبت 2 ثانية', 25],
+  ['Shoulder_Circles', 'لف الكتف لورا', 'Shoulder Rolls', '10 مرات', 20],
+  ['Dynamic_Chest_Stretch', 'فتح الصدر', 'Chest Opener', 'افتح دراعاتك لورا', 20],
+];
+const WARM_SECS = [[300], [40], [30], [45], [45], [40], [40, true], [45], [45]];
+const COOL_SECS = [[60, true], [30], [60, true], [60, true], [60, true], [45], [30], [30], [60, true]];
+const asItems = (list, secs) => list.map((x, i) => ({ img: x[0], t: x[1], e: x[2], s: x[3], secs: secs ? secs[i][0] : x[4], sides: secs ? !!secs[i][1] : !!x[5] }));
+const ROUTINES = {
+  neck: { title: 'روتين الرقبة والوضعية', items: () => asItems(NECK) },
+  break: { title: 'استراحة وضعية', items: () => asItems(BREAK) },
+  warm: { title: 'الإحماء', items: () => asItems(WARM, WARM_SECS) },
+  cool: { title: 'الإطالات', items: () => asItems(COOL, COOL_SECS) },
+};
+const routineMin = key => Math.round(ROUTINES[key].items().reduce((t, x) => t + x.secs + 4, 0) / 60);
+let PL = null, playInt = null, playAfter = null, playBack = 'today';
+function startRoutine(key, after, back) { PL = null; playAfter = after || null; playBack = back || route; go('play:' + key); }
+function vPlay(key) {
+  const R = ROUTINES[key]; if (!R) return vToday();
+  const items = R.items();
+  if (!PL || PL.key !== key) PL = { key, i: 0, phase: 'prep', end: Date.now() + 4000, total: 4, left: null, paused: false, half: false };
+  const it = items[PL.i], nx = items[PL.i + 1];
+  const C = 2 * Math.PI * 92;
+  return `<div class="ftop"><button class="x" id="pExit" aria-label="خروج">${ic('x')}</button>
+    <div class="segs">${items.map((_, j) => `<i class="${j === PL.i ? 'cur' : j < PL.i ? 'on' : ''}"></i>`).join('')}</div>
+    <span class="fcount">${PL.i + 1}/${items.length}</span></div>
+    <div class="ptitle">${R.title}</div>
+    ${media(it.img, '', '', 'big')}
+    <div class="pname"><b>${it.t}</b> ${en(it.e)}</div>
+    <p class="small center" style="margin:4px 0 0">${nr(it.s)}</p>
+    <div class="ring pring"><svg viewBox="0 0 210 210"><defs><linearGradient id="rg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7c5cff"/><stop offset="1" stop-color="#3fa9ff"/></linearGradient></defs>
+      <circle class="bgc" cx="105" cy="105" r="92" fill="none" stroke-width="12"/>
+      <circle class="fg" id="pfg" cx="105" cy="105" r="92" fill="none" stroke-width="12" stroke-linecap="round" stroke-dasharray="${C}" stroke-dashoffset="0"/></svg>
+      <div class="mid"><div class="tm" id="ptm"></div><div class="lb" id="plb"></div></div></div>
+    <div class="pctrl"><button id="pPrev" aria-label="اللي فات" ${PL.i === 0 ? 'disabled' : ''}>${ic('back')}</button>
+      <button id="pPause" class="pmain" aria-label="وقف">${ic(PL.paused ? 'play' : 'pause')}</button>
+      <button id="pNext" aria-label="اللي بعده">${ic('chev')}</button></div>
+    ${nx ? `<p class="small center">الجاي: <b>${nx.t}</b></p>` : '<p class="small center">ده آخر واحد 💪</p>'}`;
+}
+BIND.play = key => {
+  clearInterval(playInt); startFlip();
+  const items = ROUTINES[key].items(), it = items[PL.i], C = 2 * Math.PI * 92;
+  const tm = $('#ptm'), lb = $('#plb'), fg = $('#pfg');
+  const move = i => { PL.i = i; PL.phase = 'prep'; PL.end = Date.now() + 4000; PL.total = 4; PL.half = false; PL.paused = false; PL.left = null; clearInterval(playInt); render(); };
+  const finish = () => {
+    clearInterval(playInt); PL = null;
+    beep(); burst(); toast('برافو! خلصت ' + ROUTINES[key].title + ' 💪');
+    const a = playAfter; playAfter = null;
+    if (a) a(); else go(playBack || 'today');
+  };
+  const tick = () => {
+    if (PL.paused) return;
+    const ms = Math.max(0, PL.end - Date.now()), s = Math.ceil(ms / 1000);
+    tm.textContent = PL.phase === 'prep' ? s : Math.floor(s / 60) + ':' + pad(s % 60);
+    lb.textContent = PL.phase === 'prep' ? 'جهّز نفسك' : (it.sides && PL.half ? 'الناحية التانية' : 'يلا!');
+    fg.setAttribute('stroke-dashoffset', String(C * (1 - ms / (PL.total * 1000))));
+    if (PL.phase === 'work' && it.sides && !PL.half && ms <= PL.total * 500) { PL.half = true; beep(); }
+    if (ms > 0) return;
+    if (PL.phase === 'prep') { PL.phase = 'work'; PL.total = it.secs; PL.end = Date.now() + it.secs * 1000; beep(); return; }
+    if (PL.i + 1 >= items.length) return finish();
+    beep(); move(PL.i + 1);
+  };
+  $('#pPause').addEventListener('click', () => {
+    if (PL.paused) { PL.paused = false; PL.end = Date.now() + PL.left; } else { PL.paused = true; PL.left = Math.max(0, PL.end - Date.now()); }
+    $('#pPause').innerHTML = ic(PL.paused ? 'play' : 'pause'); lb.textContent = PL.paused ? 'واقف' : lb.textContent;
+  });
+  $('#pNext').addEventListener('click', () => (PL.i + 1 >= items.length ? finish() : move(PL.i + 1)));
+  const pp = $('#pPrev'); if (pp) pp.addEventListener('click', () => move(PL.i - 1));
+  $('#pExit').addEventListener('click', () => { if (PL.i === 0 || confirm('توقف الروتين؟ مش هيتحسب.')) { clearInterval(playInt); PL = null; go(playBack || 'today'); } });
+  tick(); playInt = setInterval(tick, 200);
+};
+
+// ================================================================== DAILY QUESTS
+const recOf = k => (S[k] = S[k] || {});
+function actMin(d) { const l = S.logs[d]; return (S.acts || []).filter(a => a.d === d).reduce((t, a) => t + (+a.min || 0), 0) + (l && l.cardio ? (+l.cardioMin || cardioFor(progWeek(d))[0]) : 0); }
+function walkTarget(d) { const st = (S.programs || {}).walk30; if (!st || !st.start) return 30; const n = diffDays(d, st.start) + 1; return n <= 7 ? 20 : n <= 14 ? 30 : n <= 21 ? 40 : 45; }
+const QUESTS = {
+  move: d => {
+    const gym = !!currentType(d), wd = parseD(d).getDay(), walkDay = wd === 0 || wd === 2;
+    if (gym) return { icon: 'dumbbell', title: 'تمرين الجيم', sub: LABEL[currentType(d)] + ' • ' + (isWorkout(d) ? 'اتسجّل ✓' : 'حوالي 60 دقيقة'), done: isWorkout(d), btn: isWorkout(d) ? 'افتح' : 'ابدأ', act: 'workout' };
+    const need = walkDay ? 30 : 15, m = actMin(d);
+    return { icon: 'walk', title: walkDay ? 'امشي 30 دقيقة' : 'مشي خفيف 15 دقيقة', sub: `${m} / ${need} دقيقة`, prog: m / need, done: m >= need, btn: 'سجّل', act: 'walk' };
+  },
+  neck: d => ({ icon: 'shield', title: 'روتين الرقبة والوضعية', sub: `${routineMin('neck')} دقايق مع العداد • 10 حركات`, done: !!recOf('neck')[d], btn: 'ابدأ', act: 'neck' }),
+  breaks: d => { const n = +recOf('breaks')[d] || 0; return { icon: 'undo', title: '3 استراحات وضعية', sub: `${n} / 3 • دقيقة واحدة من المكتب`, prog: n / 3, done: n >= 3, btn: '+1', act: 'break' }; },
+  walkplus: d => { const t = walkTarget(d), m = actMin(d); return { icon: 'walk', title: `تحدي المشي: ${t} دقيقة`, sub: `${m} / ${t} دقيقة`, prog: m / t, done: m >= t, btn: 'سجّل', act: 'walk' }; },
+  protein: d => { const f = foodOf(d), t = proteinTarget(); return { icon: 'food', title: `بروتين ${t} جم`, sub: `${f.p} / ${t} جم`, prog: f.p / t, done: f.p >= t, btn: '+', act: 'protein' }; },
+  water: d => { const f = foodOf(d), t = waterTarget(); return { icon: 'drop', title: `مية ${fmt(t / 1000)} لتر`, sub: `${fmt(f.w / 1000)} / ${fmt(t / 1000)} لتر`, prog: f.w / t, done: f.w >= t, btn: '+ كوباية', act: 'water', minus: f.w > 0 }; },
+  nosugar: d => { const v = (recOf('checks')[d] || {}).nosugar; return { icon: 'check', title: 'من غير سكريات النهارده', sub: 'مفيش حاجة ساقعة بسكر ولا حلويات', done: !!v, btn: v ? 'الغي' : 'تم', act: 'nosugar' }; },
+  weigh: d => ({ icon: 'scale', title: 'اتوزن', sub: S.weights[d] != null ? `${S.weights[d]} كجم ✓` : 'الصبح قبل الأكل', done: S.weights[d] != null, btn: 'سجّل', act: 'weigh' }),
+  sleep: d => { const h = recOf('sleep')[d]; return { icon: 'moon', title: 'نوم 7 ساعات', sub: h != null ? `نمت ${h} ساعات` : 'نمت كام ساعة امبارح؟', done: h >= 7, btn: h != null ? 'عدّل' : 'سجّل', act: 'sleep' }; },
+  noscreen: d => { const v = (recOf('checks')[d] || {}).noscreen; return { icon: 'moon', title: 'من غير موبايل قبل النوم', sub: 'آخر 30 دقيقة قبل ما تنام', done: !!v, btn: v ? 'الغي' : 'تم', act: 'noscreen' }; },
+  pain: d => { const v = recOf('pain')[d]; return { icon: 'info', title: 'قيّم ألم رقبتك', sub: v != null ? `النهارده ${v} / 10` : 'من 0 لـ 10', done: v != null, btn: v != null ? 'عدّل' : 'قيّم', act: 'pain' }; },
+};
+const Q_ORDER = ['move', 'neck', 'breaks', 'walkplus', 'protein', 'water', 'nosugar', 'weigh', 'sleep', 'noscreen', 'pain'];
+const BASE_QUESTS = ['move', 'neck', 'protein', 'water', 'weigh'];
+
+// ================================================================== OPTIONAL PROGRAMS
+const PROGRAMS = [
+  { id: 'reset66', icon: '🦅', name: 'إعادة ضبط الحياة', en: '66-Day Life Reset', days: 66, keep: 4, c: ['#7c5cff', '#3fa9ff'],
+    quests: ['move', 'neck', 'protein', 'water', 'weigh', 'sleep'],
+    desc: 'دراسة من جامعة لندن (Lally وزمايلها، 2010) لقت إن العادة الجديدة بتاخد في المتوسط حوالي 66 يوم عشان تبقى تلقائية، والمدة بتفرق من شخص للتاني (من 18 لحد حوالي 254 يوم). وفوات يوم واحد مأثّرش، بس اللخبطة الكتير منعت العادة إنها تتبني. 6 مهام كل يوم بتبني جسمك وعاداتك مع بعض.',
+    rule: 'اليوم بيتحسب لو خلّصت 4 مهام • الـ 6 = يوم مثالي ⭐' },
+  { id: 'posture30', icon: '🦒', name: 'رقبة حديد', en: '8-Week Neck & Posture', days: 56, keep: 2, c: ['#16b364', '#3fa9ff'],
+    quests: ['neck', 'breaks', 'pain'], desc: 'روتين رقبة ووضعية كل يوم (تقوية عضلات الرقبة العميقة ولوحي الكتف + إطالات) و3 استراحات نشيطة من المكتب، وتتابع ألمك يوم بيوم. المراجعات العلمية لقت إن التمارين بتقلل ألم الرقبة وبتحسّن وضعية الراس، وإن البرامج اللي مدتها 8 أسابيع أو أكتر غالبًا نتيجتها أكبر. ده مش بديل عن العلاج الطبيعي.',
+    rule: 'اليوم بيتحسب لو خلّصت مهمتين من 3' },
+  { id: 'walk30', icon: '🚶', name: 'تحدي المشي', en: '30-Day Walking', days: 30, keep: 1, c: ['#f59e0b', '#ffd24d'],
+    quests: ['walkplus'], desc: 'مشي كل يوم والمدة بتزيد كل أسبوع: 20 ← 30 ← 40 ← 45 دقيقة. التمرين والتريدميل بيتحسبوا.',
+    rule: 'اليوم بيتحسب لو وصلت لدقايق اليوم' },
+  { id: 'sleep21', icon: '🌙', name: 'نوم أحسن', en: '21-Day Sleep Reset', days: 21, keep: 1, c: ['#4f46e5', '#a78bfa'],
+    quests: ['sleep', 'noscreen'], desc: 'الأكاديمية الأمريكية لطب النوم بتنصح الكبار بـ 7 ساعات نوم على الأقل، ومن غير موبايل 30–60 دقيقة قبل النوم. النوم الكويس بيقلل الجوع وبيحسّن الطاقة والتمرين.',
+    rule: 'اليوم بيتحسب لو خلّصت مهمة واحدة على الأقل • الاتنين = يوم مثالي' },
+  { id: 'fuel14', icon: '🍗', name: 'وقود نضيف', en: '14-Day Clean Fuel', days: 14, keep: 2, c: ['#ea580c', '#ffb36b'],
+    quests: ['protein', 'water', 'nosugar'], desc: 'أسبوعين بروتين كفاية ومية ومن غير سكريات، عشان تحس بالفرق في الجوع والطاقة.',
+    rule: 'اليوم بيتحسب لو خلّصت مهمتين من 3' },
+];
+const progState = id => (S.programs || {})[id];
+const isActive = id => { const s = progState(id); return !!(s && s.start && !s.done && !s.stopped); };
+const activePrograms = () => PROGRAMS.filter(p => isActive(p.id));
+const progDay = (p, d) => diffDays(d, progState(p.id).start) + 1;
+function todaysQuests(d) {
+  const ids = new Set(BASE_QUESTS);
+  activePrograms().forEach(p => p.quests.forEach(q => ids.add(q)));
+  return Q_ORDER.filter(q => ids.has(q)).map(q => Object.assign({ id: q }, QUESTS[q](d)));
+}
+function dayStatus(p, d) {
+  const s = progState(p.id); if (!s || d < s.start) return 'none';
+  const n = p.quests.filter(q => QUESTS[q](d).done).length;
+  if (n === p.quests.length) return 'perfect';
+  if (n >= p.keep) return 'kept';
+  if (d === today()) return 'today';
+  return n ? 'partial' : 'missed';
+}
+const keptSt = st => st === 'kept' || st === 'perfect';
+function progStats(p) {
+  const s = progState(p.id); if (!s || !s.start) return { day: 0, kept: 0, perfect: 0, streak: 0 };
+  const last = s.done || s.stopped || today(), end = diffDays(last, s.start) + 1, upto = Math.min(p.days, end);
+  let kept = 0, perfect = 0;
+  for (let i = 0; i < upto; i++) { const st = dayStatus(p, addDays(s.start, i)); if (keptSt(st)) kept++; if (st === 'perfect') perfect++; }
+  let streak = 0, d = today();
+  if (!keptSt(dayStatus(p, d))) d = addDays(d, -1);
+  while (d >= s.start && keptSt(dayStatus(p, d))) { streak++; d = addDays(d, -1); }
+  return { day: Math.min(p.days, Math.max(1, diffDays(today(), s.start) + 1)), kept, perfect, streak, end };
+}
+function startProgram(id) { S.programs = S.programs || {}; S.programs[id] = { start: today() }; save(); }
+function stopProgram(id) { const s = progState(id); if (s) { s.stopped = today(); save(); } }
+
+// ================================================================== TITLES + STATS (attributes)
+const TITLES = [['all66', 'اتولد من جديد'], ['r50', 'مبيوقفش'], ['r33', 'نص الطريق'], ['p_posture30', 'رقبة حديد'], ['p_walk30', 'المشّاء'],
+  ['p_sleep21', 'سيد النوم'], ['p_fuel14', 'وقوده نضيف'], ['r21', 'العادة بتتبني'], ['r7', 'أسبوع حديد'], ['r1', 'بدأ الرحلة'], ['first', 'أول خطوة']];
+const playerTitle = () => { const t = TITLES.find(([id]) => S.trophies && S.trophies[id]); return t ? t[1] : 'لسه بادئ'; };
+function attrs(s) {
+  const lv = (p, k) => { const l = 1 + Math.floor(p / k); return { l, f: (p % k) / k }; };
+  return [['القوة', 'dumbbell', lv(s.sets + s.prs * 5, 25)], ['التحمّل', 'walk', lv(s.moveMin, 120)], ['الانضباط', 'target', lv(s.keptAll * 2 + s.reports * 3 + s.weighDays, 10)],
+    ['الصحة', 'food', lv(s.proteinDays + s.waterDays + s.sleepDays + s.nosugarDays, 5)], ['الوضعية', 'shield', lv(s.neckDays * 2 + s.breakDays + s.coolDays, 4)]];
+}
+function gameStats() {   // extra numbers for XP, attributes, trophies
+  const c = k => Object.keys(S[k] || {});
+  const neckDays = c('neck').filter(d => S.neck[d]).length, sleepDays = c('sleep').filter(d => S.sleep[d] >= 7).length;
+  const breakDays = c('breaks').filter(d => S.breaks[d] >= 3).length, painDays = c('pain').length;
+  const chk = c('checks'), nosugarDays = chk.filter(d => S.checks[d].nosugar).length, noscreenDays = chk.filter(d => S.checks[d].noscreen).length;
+  let keptAll = 0, perfectAll = 0; const prog = {};
+  PROGRAMS.forEach(p => { const ps = progStats(p); keptAll += ps.kept; perfectAll += ps.perfect; prog[p.id] = ps; });
+  const sets = Object.values(S.logs).reduce((t, l) => t + Object.values(l.ex || {}).reduce((a, arr) => a + arr.filter(x => x.d).length, 0), 0);
+  const moveMin = Object.keys(S.logs).reduce((t, d) => t + (S.logs[d].cardio ? (+S.logs[d].cardioMin || 20) : 0), 0) + (S.acts || []).reduce((t, a) => t + (+a.min || 0), 0);
+  const coolDays = Object.values(S.logs).filter(l => l.cool).length, weighDays = Object.keys(S.weights).length;
+  const waterDays = Object.keys(S.food || {}).filter(d => foodOf(d).w >= waterTarget()).length;
+  const xp = neckDays * 30 + sleepDays * 15 + breakDays * 10 + painDays * 5 + nosugarDays * 10 + noscreenDays * 10 + keptAll * 30 + perfectAll * 20;
+  return { neckDays, sleepDays, breakDays, painDays, nosugarDays, noscreenDays, keptAll, perfectAll, prog, sets, moveMin, coolDays, weighDays, waterDays, gxp: xp };
+}
+
+// ================================================================== ANIMATION HELPERS
+function burst(n = 80) {   // confetti-like particles in the app colors
+  try {
+    const c = document.createElement('canvas'), dpr = Math.min(2, devicePixelRatio || 1), W = innerWidth, H = innerHeight;
+    c.className = 'fx'; c.width = W * dpr; c.height = H * dpr; document.body.appendChild(c);
+    const x = c.getContext('2d'); x.scale(dpr, dpr);
+    const cols = ['#7c5cff', '#3fa9ff', '#ffd24d', '#2ed47a', '#ff7a2f'];
+    const ps = Array.from({ length: n }, () => ({ x: W / 2, y: H * .42, vx: (Math.random() - .5) * 11, vy: -Math.random() * 11 - 3, s: 3 + Math.random() * 5, c: cols[Math.random() * cols.length | 0], r: Math.random() * 6, vr: (Math.random() - .5) * .3 }));
+    const t0 = performance.now();
+    const f = t => {
+      const k = (t - t0) / 1400; x.clearRect(0, 0, W, H);
+      ps.forEach(p => { p.vy += .32; p.x += p.vx; p.y += p.vy; p.r += p.vr; x.save(); x.globalAlpha = Math.max(0, 1 - k); x.translate(p.x, p.y); x.rotate(p.r); x.fillStyle = p.c; x.fillRect(-p.s / 2, -p.s / 2, p.s, p.s * .6); x.restore(); });
+      if (k < 1) requestAnimationFrame(f); else c.remove();
+    };
+    requestAnimationFrame(f);
+  } catch (e) { /* no canvas */ }
+}
+const ANIM = {};   // last value of each animated bar/ring/number, so they move from where they were
+function animateIn() {
+  $$('[data-w][data-k]').forEach(el => { const v = ANIM[el.dataset.k]; if (v != null) { el.style.transition = 'none'; el.style.width = v + '%'; } });
+  $$('[data-off][data-k]').forEach(el => { const v = ANIM[el.dataset.k]; if (v != null) { el.style.transition = 'none'; el.setAttribute('stroke-dashoffset', v); } });
+  requestAnimationFrame(() => requestAnimationFrame(() => {
+    $$('[data-w]').forEach(el => { el.style.transition = ''; el.style.width = el.dataset.w + '%'; if (el.dataset.k) ANIM[el.dataset.k] = +el.dataset.w; });
+    $$('[data-off]').forEach(el => { el.style.transition = ''; el.setAttribute('stroke-dashoffset', el.dataset.off); if (el.dataset.k) ANIM[el.dataset.k] = +el.dataset.off; });
+    $$('[data-count]').forEach(el => {
+      const k = el.dataset.k, to = +el.dataset.count, from = k && ANIM[k] != null ? ANIM[k] : 0, t0 = performance.now();
+      if (k) ANIM[k] = to;
+      if (from === to) { el.textContent = to; return; }
+      const step = t => { const q = Math.min(1, (t - t0) / 700); el.textContent = Math.round(from + (to - from) * (1 - Math.pow(1 - q, 3))); if (q < 1) requestAnimationFrame(step); };
+      requestAnimationFrame(step);
+    });
+  }));
+}
+
+// ================================================================== HOME (today's quests)
+let lastDone = { d: '', ids: new Set() };
+function questRow(q, justDone) {
+  const pct = q.prog != null ? Math.min(100, Math.round(q.prog * 100)) : null;
+  return `<div class="qrow ${q.done ? 'done' : ''} ${justDone ? 'pop' : ''}" data-qrow="${q.id}">
+    <span class="qic">${q.done ? ic('check') : ic(q.icon)}</span>
+    <div class="qmain"><b>${q.title}</b><small>${nr(q.sub)}</small>${pct != null && !q.done ? `<div class="qbar"><i data-k="q-${q.id}" data-w="${pct}" style="width:0"></i></div>` : ''}</div>
+    ${q.minus ? `<button class="qmini" data-qminus="${q.id}" aria-label="أقل">${ic('minus')}</button>` : ''}
+    <button class="qbtn ${q.done ? 'ghost' : ''}" data-q="${q.id}">${q.btn}</button></div>`;
+}
+function vToday() {
+  const d = today(), w = progWeek(d), s = stats(), qs = todaysQuests(d), nDone = qs.filter(q => q.done).length;
+  if (lastDone.d !== d) lastDone = { d, ids: new Set(qs.filter(q => q.done).map(q => q.id)) };
+  const just = new Set(qs.filter(q => q.done && !lastDone.ids.has(q.id)).map(q => q.id));
+  lastDone.ids = new Set(qs.filter(q => q.done).map(q => q.id));
+  const C = 2 * Math.PI * 42, pct = nDone / qs.length;
+  let h = `<div class="topbar"><div><div class="brand">RANK UP</div><div class="d">${nice(d)}</div></div><button class="chip" id="weekChip">${ic('cal')}أسبوع ${w} من 12${isRepeat(d) ? ' • تكرار' : ''}</button></div>`;
+  h += playerBar(s);
+  if (weekOf(d) < 1) h += `<p class="small center" style="margin:10px 0 0">برنامج الجيم بيبدأ ${nice(S.start)}</p>`;
+  if (s.workouts >= 1 && (!S.lastBackup || diffDays(d, S.lastBackup) >= 14))
+    h += `<div class="note warn"><span class="ic">${ic('save')}</span><span>بقالك أسبوعين من غير نسخة احتياطية</span><button class="go" id="backupNow">احفظ</button></div>`;
+  // active programs
+  const act = activePrograms();
+  if (act.length) h += `<div class="progstrip">${act.map(p => { const ps = progStats(p); return `<button class="pchip" data-go="prog:${p.id}" style="--c1:${p.c[0]};--c2:${p.c[1]}">
+      <span class="pe">${p.icon}</span><span><b>${p.name}</b><small>اليوم ${ps.day} من ${p.days}${ps.streak ? ` • 🔥${ps.streak}` : ''}</small></span></button>`; }).join('')}</div>`;
+  else h += `<button class="promo" data-go="trophies">${ic('target')}<span><b>برامج اختيارية</b><small>تحدي الـ 66 يوم ورقبة حديد وغيرهم • ابدأ وقت ما تحب</small></span>${ic('chev')}</button>`;
+  // quests
+  h += `<div class="qcard"><div class="qhead"><div class="qring"><svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="42" class="bgc" fill="none" stroke-width="9"/>
+      <circle cx="50" cy="50" r="42" class="fg" fill="none" stroke-width="9" stroke-linecap="round" stroke-dasharray="${C}" stroke-dashoffset="${C}" data-k="qring" data-off="${C * (1 - pct)}"/></svg>
+      <span><b>${nDone}</b>/${qs.length}</span></div>
+    <div><h3 style="margin:0">مهام النهارده</h3><div class="small">${nDone === qs.length ? 'خلّصت كل حاجة! 🔥' : `فاضلك ${qs.length - nDone} • كل مهمة بتدّيك XP`}</div></div></div>
+    ${qs.map(q => questRow(q, just.has(q.id))).join('')}</div>`;
+  if (parseD(d).getDay() === 4) h += `<button class="task" data-go="progress" data-ptab="week">${ic('msg')}<span>ابعت متابعة الأسبوع</span>${xpT(30)}</button>`;
+  if (!currentType(d)) h += `<button class="task" data-pick="${rotation(w)[0]}">${ic('dumbbell')}<span>عايز تتمرن جيم النهارده برضه؟</span>${ic('chev')}</button>`;
+  h += actsBlock(d);
+  return h;
+}
+function weighSheet(d) {
+  sheet(`<h3 class="sh-t">وزن النهارده</h3><p class="small">الصبح بعد الحمام وقبل الأكل</p>
+    <div class="winput"><input id="wq" inputmode="decimal" placeholder="—" value="${S.weights[d] != null ? S.weights[d] : ''}"><button class="btn" id="wqs">حفظ</button></div>`, (m, close) => {
+    const inp = m.querySelector('#wq'); setTimeout(() => inp.focus(), 250);
+    m.querySelector('#wqs').addEventListener('click', () => {
+      const v = num(inp.value); if (v == null || v < 30 || v > 300) return toast('اكتب رقم صح');
+      S.weights[d] = v; save(); close(); render(true);
+    });
+  });
+}
+function chipsSheet(title, sub, vals, cur, onPick, fmtv = v => v) {
+  sheet(`<h3 class="sh-t">${title}</h3><p class="small">${sub}</p><div class="pills big">${vals.map(v => `<button data-v="${v}" class="${String(cur) === String(v) ? 'on' : ''}"><span class="ltr">${fmtv(v)}</span></button>`).join('')}</div>
+    ${cur != null ? '<button class="btn ghost" id="chClear">امسح</button>' : ''}`, (m, close) => {
+    m.querySelectorAll('[data-v]').forEach(b => b.addEventListener('click', () => { onPick(+b.dataset.v); close(); render(true); }));
+    const cl = m.querySelector('#chClear'); if (cl) cl.addEventListener('click', () => { onPick(null); close(); render(true); });
+  });
+}
+function doQuest(id, d) {
+  const toggle = k => { const c = recOf('checks'); c[d] = c[d] || {}; c[d][k] = !c[d][k]; save(); render(true); };
+  ({
+    workout: () => go('workout'),
+    walk: () => actSheet(d, 'walk'),
+    neck: () => startRoutine('neck', () => { recOf('neck')[d] = 1; save(); go('today'); }, 'today'),
+    break: () => startRoutine('break', () => { const b = recOf('breaks'); b[d] = (+b[d] || 0) + 1; save(); go('today'); }, 'today'),
+    protein: () => foodSheet(d),
+    water: () => { foodRec(d).water = (+foodRec(d).water || 0) + 250; save(); toast('+250 مل مية'); render(true); },
+    weigh: () => weighSheet(d),
+    sleep: () => chipsSheet('نمت كام ساعة امبارح؟', 'الهدف 7 ساعات أو أكتر', [4, 5, 5.5, 6, 6.5, 7, 7.5, 8, 9], recOf('sleep')[d], v => { if (v == null) delete S.sleep[d]; else S.sleep[d] = v; save(); }),
+    pain: () => chipsSheet('ألم رقبتك النهارده', '0 = مفيش ألم • 10 = أسوأ ألم', [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10], recOf('pain')[d], v => { if (v == null) delete S.pain[d]; else S.pain[d] = v; save(); }),
+    nosugar: () => toggle('nosugar'),
+    noscreen: () => toggle('noscreen'),
+  })[QUESTS[id] ? QUESTS[id](d).act : id]();
+}
+BIND.today = () => {
+  const d = today();
+  $$('[data-q]').forEach(b => b.addEventListener('click', () => doQuest(b.dataset.q, d)));
+  $$('[data-qminus]').forEach(b => b.addEventListener('click', () => { foodRec(d).water = Math.max(0, (+foodRec(d).water || 0) - 250); save(); toast('اتشالت كوباية'); render(true); }));
+  $$('[data-pick]').forEach(b => b.addEventListener('click', () => { getLog(d).w = b.dataset.pick; save(); go('workout'); }));
+  const wc = $('#weekChip'); if (wc) wc.addEventListener('click', weekSheet);
+  const bk = $('#backupNow'); if (bk) bk.addEventListener('click', exportData);
+  bindActs(d);
+  if ($('.qrow.pop')) setTimeout(() => burst(40), 120);
+};
+
+// ================================================================== PROGRAM PAGE
+function vProg(id) {
+  const p = PROGRAMS.find(x => x.id === id); if (!p) return vJourney();
+  const st = progState(id), on = isActive(id), ps = progStats(p), d = today();
+  let h = `<button class="back" data-go="trophies">${ic('back')}الرحلة</button>
+    <div class="phero" style="--c1:${p.c[0]};--c2:${p.c[1]}"><div class="pe big">${p.icon}</div><h1>${p.name}</h1><div class="small ltr">${p.en}</div>
+    ${on ? `<div class="pday"><b data-count="${ps.day}">0</b><span>من ${p.days} يوم</span></div><div class="qbar light"><i data-w="${Math.round(ps.day / p.days * 100)}" style="width:0"></i></div>
+      <div class="pstats"><span>🔥 ${ps.streak} ورا بعض</span><span>✅ ${ps.kept} يوم اتحسب</span><span>⭐ ${ps.perfect} مثالي</span></div>` : ''}</div>
+    ${on ? '' : `<div class="callout">${ic('info')}<span>${p.rule}. فاتك يوم؟ عادي، بس القاعدة: <b>متفوّتش يومين ورا بعض</b>.</span></div>`}
+    <details class="acc"><summary><span class="ico">${ic('info')}</span>${on ? 'القواعد والعلم' : 'ليه البرنامج ده؟ (العلم)'}<span class="chev">${ic('chev')}</span></summary><div class="in">
+    ${on ? `<p style="margin:0 0 8px"><b>${p.rule}.</b> فاتك يوم؟ عادي، بس متفوّتش يومين ورا بعض.</p>` : ''}<p style="margin:0">${p.desc}</p></div></details>`;
+  if (!on) h += `<h2>كل يوم هتعمل</h2><div class="qcard">${p.quests.map(q => { const x = QUESTS[q](d);
+    return `<div class="qrow"><span class="qic">${ic(x.icon)}</span><div class="qmain"><b>${x.title}</b><small>${nr(x.sub)}</small></div></div>`; }).join('')}</div>`;
+  if (on) {
+    const yd = addDays(d, -1);
+    if (yd >= st.start && !keptSt(dayStatus(p, yd))) h += `<div class="note warn"><span class="ic">${ic('flame')}</span><span>امبارح ما اتحسبش. النهارده لازم يتحسب عشان متفوّتش يومين!</span></div>`;
+    h += `<h2>مهام البرنامج النهارده</h2><div class="qcard">${p.quests.map(q => questRow(Object.assign({ id: q }, QUESTS[q](d)))).join('')}</div>`;
+  }
+  if (st && st.start) {
+    h += `<h2>اللوحة</h2><div class="board" style="--cols:${p.days > 40 ? 11 : 7}">`;
+    for (let i = 0; i < p.days; i++) {
+      const dd = addDays(st.start, i), stt = dd > d || (st.stopped && dd > st.stopped) ? 'future' : dayStatus(p, dd);
+      h += `<i class="b-${stt} ${dd === d ? 'now' : ''}" title="${dd}">${i + 1}</i>`;
+    }
+    h += `</div><div class="legend"><span><i class="b-perfect"></i>مثالي</span><span><i class="b-kept"></i>اتحسب</span><span><i class="b-partial"></i>ناقص</span><span><i class="b-missed"></i>فات</span></div>`;
+  }
+  if (on) h += `<button class="tlink muted" id="pStop" style="width:100%;justify-content:center;margin-top:16px">${ic('x')}وقّف البرنامج</button>`;
+  else h += `<button class="btn" id="pStart" style="background:linear-gradient(135deg,${p.c[0]},${p.c[1]})">${ic('play')}${st && st.start ? 'ابدأ من جديد' : 'ابدأ البرنامج'}</button>`;
+  return h;
+}
+BIND.prog = id => {
+  const d = today();
+  $$('[data-q]').forEach(b => b.addEventListener('click', () => doQuest(b.dataset.q, d)));
+  const ps = $('#pStart'); if (ps) ps.addEventListener('click', () => { startProgram(id); burst(); toast('يلا بينا! اليوم 1 🚀'); render(); window.scrollTo(0, 0); });
+  const pst = $('#pStop'); if (pst) pst.addEventListener('click', () => { if (confirm('توقف البرنامج؟ التقدّم اللي فات هيفضل محفوظ.')) { stopProgram(id); render(true); } });
+};
+
+// ================================================================== JOURNEY TAB (rank, title, attributes, programs, trophies)
+function vJourney() {
+  const s = stats(), got = TROPHIES.filter(t => S.trophies && S.trophies[t[0]]).length, nextRank = RANKS.find(r => r[0] > s.level);
+  let h = header('الرحلة') + `<div class="hero-rank" style="--glow:${s.rank[4]}">${rankBadge(s.rank, 'big glowing')}
+    <div class="lv">LV <span data-k="lv" data-count="${s.level}">0</span></div><div class="ptitle2">«${playerTitle()}»</div><div class="rn">رتبة ${s.rank[1]} • ${s.rank[2]}</div>
+    <div class="xpbar" style="margin-top:14px"><i data-w="${Math.round(s.into / s.need * 100)}" style="width:0"></i></div>
+    <div class="xpt"><span class="ltr">${s.into} / ${s.need} XP</span>${nextRank ? ` • الرتبة ${nextRank[1]} عند مستوى ${nextRank[0]}` : ' • أعلى رتبة'}</div></div>`;
+  h += '<h2>البرامج • اختار تحدي</h2>' + PROGRAMS.map(p => {
+    const st = progState(p.id), on = isActive(p.id), ps = progStats(p);
+    const state = on ? `اليوم ${ps.day} من ${p.days}${ps.streak ? ` • 🔥${ps.streak}` : ''}` : st && st.done ? 'خلّصته ✓' : st && st.stopped ? 'متوقف' : `${p.days} يوم`;
+    return `<button class="progcard ${on ? 'on' : ''}" data-go="prog:${p.id}" style="--c1:${p.c[0]};--c2:${p.c[1]}"><span class="pe">${p.icon}</span>
+      <span class="pci"><b>${p.name}</b><small>${state}</small>${on ? `<span class="qbar"><i data-w="${Math.round(ps.day / p.days * 100)}" style="width:0"></i></span>` : ''}</span>
+      <span class="pgo">${on ? ic('chev') : 'ابدأ'}</span></button>`;
+  }).join('');
+  h += `<h2>قدراتك</h2><div class="card attrs">${attrs(s).map(([n, i, a]) => `<div class="attr"><span class="ai">${ic(i)}</span><b>${n}</b>
+    <div class="abar"><i data-w="${Math.round(a.f * 100)}" style="width:0"></i></div><span class="alv">LV <span data-count="${a.l}">0</span></span></div>`).join('')}
+    <p class="small" style="margin:8px 0 0">بتزيد من اللي بتعمله بجد: التمرين والمشي والأكل والنوم والرقبة.</p></div>`;
+  h += `<h2>الكؤوس • ${got} من ${TROPHIES.length}</h2><div class="tgrid">` + TROPHIES.map(t => { const on = S.trophies && S.trophies[t[0]];
+    return `<div class="trophy ${on ? 'on' : ''}"><div class="ti">${t[1]}</div><b>${t[2]}</b><span>${t[3]}</span></div>`; }).join('') + '</div>';
+  h += `<details class="acc" style="margin-top:18px"><summary><span class="ico">${ic('layers')}</span>الرتب<span class="chev">${ic('chev')}</span></summary><div class="in">
+    <div class="ranks">${RANKS.map(r => `<div>${rankBadge(r, 'sm' + (r[1] === s.rank[1] ? ' cur' : ''))}<span>${r[2]}</span><small>LV ${r[0]}</small></div>`).join('')}</div></div></details>`;
+  h += `<details class="acc"><summary><span class="ico">${ic('bolt')}</span>إزاي تجمع XP<span class="chev">${ic('chev')}</span></summary><div class="in">${[['كل مجموعة', 10], ['الإحماء • المشي • الإطالات', 20], ['تمرين كامل', 100], ['رقم قياسي', 25],
+    ['روتين الرقبة', 30], ['استراحة وضعية (3 في اليوم)', 10], ['نوم 7 ساعات', 15], ['يوم اتحسب في برنامج', 30], ['يوم مثالي', 20], ['أي نشاط: كل 3 دقايق', 2],
+    ['تسجيل الوزن', 10], ['هدف البروتين', 20], ['هدف المية', 10], ['المقاسات', 50], ['صورة تقدّم', 20], ['رسالة الأسبوع', 30]].map(([a, b]) => `<div class="xprow"><span>${a}</span><b>+${b}</b></div>`).join('')}</div></details>`;
+  return h;
+}
 
 // ------------------------------------------------------------------ week control (repeat a week, the program waits for you)
 const isRepeat = d => calWeek(d) >= 1 && weekOf(d) >= 1 && weekOf(d) === weekOf(addDays(d, -7));
@@ -782,14 +1157,14 @@ function addExSheet(d) {
 
 // ------------------------------------------------------------------ WORKOUT (one step at a time)
 let restEnd = 0, restTotal = 60, restInt = null, animInt = null;
-function stopTimers() { clearInterval(restInt); clearInterval(animInt); restEnd = 0; }
+function stopTimers() { clearInterval(restInt); clearInterval(animInt); clearInterval(playInt); restEnd = 0; }
 function exitSheet(d) {
   sheet(`<h3 class="sh-t">توقف التمرين؟</h3><p class="small">اللي سجّلته محفوظ. تقدر تكمّل في أي وقت النهارده.</p>
     <button class="btn" data-close>${ic('play')}كمّل التمرين</button>
     <button class="btn ghost" id="pauseW">${ic('pause')}وقّف دلوقتي وارجع</button>
     <button class="btn ghost danger" id="cancelW2">${ic('trash')}إلغاء التمرين ومسح اللي اتسجّل</button>`, (m, close) => {
-    m.querySelector('#pauseW').addEventListener('click', () => { close(); go('today'); });
-    m.querySelector('#cancelW2').addEventListener('click', () => { if (cancelWorkout(d)) { close(); go('today', { top: true }); } });
+    m.querySelector('#pauseW').addEventListener('click', () => { close(); go('workout'); });
+    m.querySelector('#cancelW2').addEventListener('click', () => { if (cancelWorkout(d)) { close(); go('workout', { top: true }); } });
   });
 }
 function howSheet(k) {
@@ -835,7 +1210,7 @@ function vFlow(arg) {
       <button class="choice" data-neck="r"><span class="dot" style="background:var(--bad)">${nr('7–10')}</span><span><b>وجعاني</b><small>مشي وإطالة بس • ${xpT(60)} على القرار الذكي</small></span></button>`;
   }
   const undoBar = mark => log[mark] ? `<div class="donebar">${ic('check')}<span>اتسجّل إنك خلصته</span><button class="tlink" data-unmark="${mark}">${ic('undo')}الغي</button></div>` : '';
-  const moves = (title, sub, items, mark, label) => h + `<h1>${title}</h1><p class="small">${sub}</p>${undoBar(mark)}` +
+  const moves = (title, sub, items, mark, label) => h + `<h1>${title}</h1><p class="small">${sub}</p>${undoBar(mark)}${log[mark] ? '' : `<button class="btn" data-play="${mark}">${ic('play')}ابدأ مع العداد (خطوة بخطوة)</button>`}` +
     items.map(([im, t, e, s], j) => `<div class="item">${media(im, '', '', 'sm')}<div class="tx"><span class="num-badge">${j + 1}</span><div><b>${t}</b> ${en(e)}<div class="small">${nr(s)}</div></div></div></div>`).join('') +
     `<div class="stickybar">${log[mark] ? `<button class="btn" data-go="flow:${i + 1}">كمّل ${ic('chev')}</button>` : `<button class="btn ok" data-mark="${mark}">${ic('check')}${label}</button>`}</div>`;
   if (st.id === 'warm') return moves('الإحماء', '10 دقايق • بعدها مجموعة خفيفة من أول تمرين بنص الوزن • ' + xpT(20), WARM, 'warm', 'خلصت الإحماء');
@@ -916,6 +1291,7 @@ BIND.flow = arg => {
     if (log.neck === 'r') { toast('النهارده مشي وإطالة بس'); go('flow:' + steps.findIndex(x => x.id === 'cardio')); } else next();
   }));
   $$('[data-mark]').forEach(b => b.addEventListener('click', () => { log[b.dataset.mark] = 1; save(); next(); }));
+  $$('[data-play]').forEach(b => b.addEventListener('click', () => { const k = b.dataset.play; startRoutine(k, () => { log[k] = 1; save(); go('flow:' + (i + 1)); }, 'flow:' + i); }));
   $$('[data-unmark]').forEach(b => b.addEventListener('click', () => { log[b.dataset.unmark] = 0; if (b.dataset.unmark === 'cardio') delete log.cardioMin; save(); toast('اتلغى'); render(true); }));
   const us = $('#unskip'); if (us) us.addEventListener('click', () => { delete log.skip[st.it.k]; save(); render(true); });
   startFlip();
@@ -1061,6 +1437,9 @@ function weekMsg(w) {
   const nk = sessions.map(x => S.logs[x].neck).filter(Boolean);
   if (nk.length) t += `🦒 الرقبة في التمارين: ${nk.map(x => ({ g: '🟢', y: '🟡', r: '🔴' }[x])).join(' ')}
 `;
+  const nk7 = dates.filter(x => (S.neck || {})[x]).length; if (nk7) t += `🦒 روتين الرقبة: ${nk7} من 7 أيام\n`;
+  const sl = dates.map(x => (S.sleep || {})[x]).filter(x => x != null); if (sl.length) t += `😴 النوم المسجّل: متوسط ${fmt(sl.reduce((a, b) => a + b, 0) / sl.length)} ساعات\n`;
+  PROGRAMS.filter(p => isActive(p.id)).forEach(p => { const ps = progStats(p); t += `${p.icon} ${p.name}: اليوم ${ps.day} من ${p.days} • اتحسب ${ps.kept} • 🔥${ps.streak}\n`; });
   t += `👣 متوسط الخطوات: ${m.steps || '—'}\n🍽️ الالتزام بالأكل: ${m.food || '—'}/10\n`;
   t += `⚡ الطاقة: ${m.energy || '—'}/10 • 😋 الجوع: ${m.hunger || '—'}/10\n😴 النوم: ${m.sleep || '—'} ساعات\n🦒 الرقبة: ${m.neck || '—'}/10\n`;
   t += `🎮 مستوى ${st.level} • رتبة ${st.rank[1]}\n`;
@@ -1125,22 +1504,6 @@ BIND.meas = () => {
 };
 
 // ------------------------------------------------------------------ TROPHIES
-function vTrophies() {
-  const s = stats(), got = TROPHIES.filter(t => S.trophies && S.trophies[t[0]]).length, nextRank = RANKS.find(r => r[0] > s.level);
-  let h = header('الإنجازات') + `<div class="hero-rank" style="--glow:${s.rank[4]}">${rankBadge(s.rank, 'big')}
-    <div class="lv">LV ${s.level}</div><div class="rn">رتبة ${s.rank[1]} • ${s.rank[2]}</div>
-    <div class="xpbar" style="margin-top:14px"><i style="width:${Math.round(s.into / s.need * 100)}%"></i></div>
-    <div class="xpt"><span class="ltr">${s.into} / ${s.need} XP</span>${nextRank ? ` • الرتبة ${nextRank[1]} عند مستوى ${nextRank[0]}` : ' • أعلى رتبة'}</div></div>
-    <div class="tiles"><div class="tile"><b>${s.workouts}</b><span>تمارين</span></div><div class="tile"><b>${s.prs}</b><span>أرقام قياسية</span></div><div class="tile"><b>${s.streak}</b><span>أسابيع ورا بعض</span></div></div>
-    <h2>الكؤوس • ${got} من ${TROPHIES.length}</h2><div class="tgrid">`;
-  h += TROPHIES.map(t => { const on = S.trophies && S.trophies[t[0]]; return `<div class="trophy ${on ? 'on' : ''}"><div class="ti">${t[1]}</div><b>${t[2]}</b><span>${t[3]}</span></div>`; }).join('') + '</div>';
-  h += `<details class="acc" style="margin-top:18px"><summary><span class="ico">${ic('layers')}</span>الرتب<span class="chev">${ic('chev')}</span></summary><div class="in">
-    <div class="ranks">${RANKS.map(r => `<div>${rankBadge(r, 'sm' + (r[1] === s.rank[1] ? ' cur' : ''))}<span>${r[2]}</span><small>LV ${r[0]}</small></div>`).join('')}</div></div></details>`;
-  h += `<details class="acc"><summary><span class="ico">${ic('bolt')}</span>إزاي تجمع XP<span class="chev">${ic('chev')}</span></summary><div class="in">${[['كل مجموعة', 10], ['الإحماء • المشي • الإطالات', 20], ['تمرين كامل', 100], ['رقم قياسي', 25], ['أي نشاط: كل 3 دقايق', 2], ['مشي تريدميل أكتر من الهدف: كل 3 دقايق', 2],
-    ['تسجيل الوزن', 10], ['وصلت لهدف البروتين', 20], ['وصلت لهدف المية', 10], ['المقاسات', 50], ['صورة تقدّم (مرة في اليوم)', 20], ['رسالة الأسبوع', 30], ['رقبتك وجعتك وريّحتها', 60]].map(([a, b]) => `<div class="xprow"><span>${a}</span><b>+${b}</b></div>`).join('')}</div></details>`;
-  return h;
-}
-
 // ------------------------------------------------------------------ ME (3 sections)
 let meTab = 'profile';
 const INFO = [
@@ -1304,7 +1667,8 @@ function beep() {
 }
 // ------------------------------------------------------------------ push notifications (sent by the RANK UP push server)
 const NOTIF = [['gym', 'الجيم', 'سبت • اتنين • أربع', '18:00', 30], ['walk', 'المشي', 'حد • تلات', '19:00', 0], ['weigh', 'الوزن', 'كل يوم', '10:30', 0],
-  ['report', 'رسالة الخميس', 'كل خميس', '20:00', 0], ['backup', 'النسخة الاحتياطية', 'كل أسبوعين (جمعة)', '12:00', 0]];
+  ['report', 'رسالة الخميس', 'كل خميس', '20:00', 0], ['backup', 'النسخة الاحتياطية', 'كل أسبوعين (جمعة)', '12:00', 0],
+  ['neck', 'روتين الرقبة', 'كل يوم', '13:00', 0], ['quests', 'مهام اليوم', 'كل يوم بالليل', '21:30', 0]];
 function notifPrefs() {
   const p = (S.notif && S.notif.prefs) || {}, o = {};
   NOTIF.forEach(([k, , , t, b]) => { o[k] = Object.assign({ on: true, time: t, before: b }, p[k] || {}); });
@@ -1337,7 +1701,7 @@ function notifCard() {
     <button class="tlink muted" id="nOff" style="width:100%;justify-content:center">${ic('x')}وقّف كل الإشعارات</button>
     <div class="small ltr" id="nStatus" style="text-align:center;font-size:11.5px"></div></div>`;
 }
-const APP_VERSION = '2026.11.25-c';
+const APP_VERSION = '2026.11.30-a';
 // send a short error report to the push server (no personal data), so problems on the phone can be found
 function report(step, e, info = '') {
   if (!self.PUSH_URL) return;
@@ -1415,6 +1779,7 @@ function openFromLink(href) {
   if (!h) return;
   if (h === 'weight' || h === 'week') { progTab = h; go('progress', { top: true }); }
   else if (h === 'settings') { meTab = 'settings'; go('me', { top: true }); }
+  else if (h === 'neck') { go('today', { top: true }); doQuest('neck', today()); }
   history.replaceState(null, '', location.pathname + location.search);
 }
 window.addEventListener('hashchange', () => openFromLink());
