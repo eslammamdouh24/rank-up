@@ -4,8 +4,9 @@ const { EX, WORKOUTS, UPPER, LOWER, FOCUS } = DATA;
 const KEY = 'gymApp.v1';
 const DAYS = ['الحد', 'الاتنين', 'التلات', 'الأربع', 'الخميس', 'الجمعة', 'السبت'];
 const LABEL = { A: 'Workout A', B: 'Workout B', U: 'Upper Day', L: 'Lower Day', FL: 'Legs Focus', FB: 'Back & Posture Focus', FC: 'Chest & Arms Focus' };
-const UPPER_KEYS = ['chestpress', 'row', 'machinerow', 'facepull', 'pulldown', 'vbar', 'dbbench', 'revfly', 'triceps', 'triext', 'curl', 'dbcurl', 'dbrow', 'inclinedb', 'pecfly', 'hammer', 'sapull'];
-const BODYWEIGHT = ['deadbug', 'plank', 'bridge'];
+const UPPER_KEYS = ['chestpress', 'row', 'machinerow', 'facepull', 'pulldown', 'vbar', 'dbbench', 'revfly', 'triceps', 'triext', 'curl', 'dbcurl', 'dbrow', 'inclinedb', 'pecfly', 'hammer', 'sapull',
+  'onearmcable', 'assistpull', 'rearcable', 'inclinerow', 'underpull', 'crossover', 'pushup', 'inclinemach', 'dbfly', 'dipmach', 'preacher', 'ezcurl', 'revpush'];
+const BODYWEIGHT = ['deadbug', 'plank', 'bridge', 'pushup', 'sideplank', 'revcrunch'];
 // The alternative for each exercise (tap "بديل" to swap it for today).
 const ALT = {
   legpress: 'goblet', goblet: 'legpress', chestpress: 'dbbench', dbbench: 'chestpress', row: 'machinerow', machinerow: 'row',
@@ -13,7 +14,14 @@ const ALT = {
   pulldown: 'vbar', vbar: 'pulldown', backext: 'bridge', bridge: 'backext', triceps: 'triext', triext: 'triceps',
   curl: 'dbcurl', dbcurl: 'curl', legext: 'legpress',
   calfpress: 'legpress', splitsquat: 'goblet', dbrow: 'machinerow', inclinedb: 'chestpress', pecfly: 'dbbench', hammer: 'dbcurl', sapull: 'vbar',
+  hack: 'legpress', seatcurl: 'legcurl', rdl: 'backext', stepup: 'splitsquat', abductor: 'bridge', adductor: 'abductor', seatcalf: 'calfpress', onearmcable: 'row',
+  assistpull: 'pulldown', rearcable: 'revfly', inclinerow: 'machinerow', underpull: 'pulldown', crossover: 'pecfly', pushup: 'chestpress', inclinemach: 'chestpress',
+  dbfly: 'pecfly', dipmach: 'triext', preacher: 'curl', ezcurl: 'dbcurl', revpush: 'triceps', pallof: 'deadbug', sideplank: 'plank', revcrunch: 'deadbug',
 };
+// variety: from week 3, every second week uses a variant for the same muscle (same sets and reps); days before this update keep their original plan
+const VARIANT = { legpress: 'hack', legcurl: 'seatcurl', splitsquat: 'stepup', calfpress: 'seatcalf', chestpress: 'inclinemach', pecfly: 'crossover', row: 'onearmcable',
+  machinerow: 'inclinerow', pulldown: 'underpull', revfly: 'rearcable', triceps: 'revpush', curl: 'preacher', plank: 'sideplank', deadbug: 'pallof', backext: 'rdl', dbcurl: 'ezcurl', triext: 'dipmach' };
+const VARIANT_FROM = '2026-12-03';
 
 // Warm-up and cool-down moves, each with a start and an end picture.
 // Warm-up (~10 min): get warm, move every joint gently, then wake up the legs and hips. Neck-safe.
@@ -226,7 +234,8 @@ function parseSets(s) {
   const nums = m[2].match(/\d+/g) || [];
   return { n: +m[1], reps: m[2], top: +nums[nums.length - 1], time: /ث/.test(m[2]) };
 }
-function planFor(type, w) {
+function planFor(type, w, d) {
+  const vary = d && d >= VARIANT_FROM && w >= 3 && w % 2 === 0;
   let items;
   if (type === 'U' || type === 'L') items = (type === 'U' ? UPPER : LOWER).map(([k, s]) => ({ k, s }));
   else if (FOCUS[type]) items = FOCUS[type].map(([k, s]) => ({ k, s }));
@@ -238,13 +247,14 @@ function planFor(type, w) {
   return items.map(({ k, s }) => {
     const p = parseSets(s);
     if (w <= 2 && type !== 'U' && type !== 'L') p.n = Math.min(2, p.n);
-    return Object.assign({ k, orig: k, s: p.n + ' × ' + p.reps, bw: BODYWEIGHT.includes(k) }, p);
+    const kv = vary && VARIANT[k] ? VARIANT[k] : k;
+    return Object.assign({ k: kv, orig: kv, s: p.n + ' × ' + p.reps, bw: BODYWEIGHT.includes(kv) }, p);
   });
 }
 // today's plan with any swaps applied (the swapped exercise keeps the same sets and reps)
 function sessionPlan(d, type) {
   const l = S.logs[d] || {}, sw = l.swap || {};
-  const plan = planFor(type || l.w || currentType(d) || 'A', progWeek(d)).map(it => sw[it.k] ? Object.assign({}, it, { k: sw[it.k], bw: BODYWEIGHT.includes(sw[it.k]) }) : it);
+  const plan = planFor(type || l.w || currentType(d) || 'A', progWeek(d), d).map(it => sw[it.k] ? Object.assign({}, it, { k: sw[it.k], bw: BODYWEIGHT.includes(sw[it.k]) }) : it);
   // exercises you added yourself today
   (l.extra || []).forEach(x => {
     const p = parseSets(x.n + ' × ' + x.reps);
@@ -1880,8 +1890,15 @@ function splitCard() {
 function mPlan() {
   return INFO.map(([icn, t, body]) => `<details class="acc"><summary><span class="ico">${ic(icn)}</span>${t}<span class="chev">${ic('chev')}</span></summary><div class="in">${nr(body)}</div></details>`).join('');
 }
-function mLibrary() {
-  return `<div class="card flush">${Object.keys(EX).map(k => `<button class="exrow" data-go="exi:${k}">
+const MUSCLES = [['legs', 'رجل', ['legpress', 'hack', 'goblet', 'splitsquat', 'stepup', 'legcurl', 'seatcurl', 'lyingcurl', 'rdl', 'legext', 'bridge', 'abductor', 'adductor', 'calfpress', 'seatcalf']],
+  ['back', 'ضهر وكتف', ['pulldown', 'underpull', 'vbar', 'assistpull', 'row', 'onearmcable', 'machinerow', 'inclinerow', 'dbrow', 'sapull', 'facepull', 'revfly', 'rearcable', 'backext']],
+  ['chest', 'صدر', ['chestpress', 'inclinemach', 'dbbench', 'inclinedb', 'pecfly', 'crossover', 'dbfly', 'pushup']],
+  ['arms', 'دراع', ['triceps', 'revpush', 'triext', 'dipmach', 'curl', 'preacher', 'dbcurl', 'ezcurl', 'hammer']],
+  ['core', 'بطن', ['deadbug', 'pallof', 'plank', 'sideplank', 'revcrunch']]];
+let libTab = 'legs';
+function mLibrary() {   // all exercises, one muscle group per tab
+  const g = MUSCLES.find(x => x[0] === libTab) || MUSCLES[0];
+  return segs('libtabs', g[0], MUSCLES.map(([v, l]) => [v, l])) + `<div class="card flush">${g[2].filter(k => EX[k]).map(k => `<button class="exrow" data-go="exi:${k}">
     <img loading="lazy" decoding="async" src="${img(EX[k].img)}" alt=""><div class="n"><b>${EX[k].name}</b><span>${EX[k].ar}</span></div><span class="muted">${ic('chev')}</span></button>`).join('')}</div>`;
 }
 function mLook() {
@@ -1905,6 +1922,7 @@ function mMore() {
     <p class="small center" style="margin-top:20px">صور التمارين من free-exercise-db (Unlicense)<br>التطبيق مش بديل عن الدكتور أو العلاج الطبيعي</p>`;
 }
 BIND.me = () => {
+  bindSeg('libtabs', v => { libTab = v; });
   $$('[data-split]').forEach(b => b.addEventListener('click', () => {
     if ((S.split || 'full') === b.dataset.split) return;
     S.split = b.dataset.split; const l = S.logs[today()]; if (l && !started(today())) delete l.w;
@@ -2220,7 +2238,7 @@ function notifCard() {
     <button class="tlink muted" id="nOff" style="width:100%;justify-content:center">${ic('x')}وقّف كل الإشعارات</button>
     <div class="small ltr" id="nStatus" style="text-align:center;font-size:11.5px"></div></div></details></div>`;
 }
-const APP_VERSION = '2026.12.02-c';
+const APP_VERSION = '2026.12.02-e';
 // send a short error report to the push server (no personal data), so problems on the phone can be found
 function report(step, e, info = '') {
   if (!self.PUSH_URL) return;

@@ -592,6 +592,454 @@ const DATA = {
    ],
    "neck": "كتافك لتحت طول الحركة.",
    "alt": "Close-Grip Pulldown"
+  },
+  "hack": {
+   "name": "Hack Squat",
+   "ar": "سكوات على جهاز الهاك",
+   "img": "Hack_Squat",
+   "machine": "Hack Squat Machine",
+   "muscles": "الفخذ الأمامي • المؤخرة",
+   "sets": "3 × 10–12",
+   "rest": "90 ث",
+   "steps": [
+    "ضهرك لازق في المسند وكتافك تحت المساند.",
+    "انزل ببطء لحد ما فخدك يبقى موازي تقريبًا.",
+    "ادفع بكعبك لفوق من غير ما تقفل ركبتك."
+   ],
+   "avoid": [
+    "الركب تدخل لجوه",
+    "الكعب يترفع"
+   ],
+   "neck": "راسك مسنودة على المسند ومتزقش بيها.",
+   "alt": "Leg Press"
+  },
+  "seatcurl": {
+   "name": "Seated Leg Curl",
+   "ar": "خلفية الفخذ وأنت قاعد",
+   "img": "Seated_Leg_Curl",
+   "machine": "Seated Leg Curl Machine",
+   "muscles": "الفخذ الخلفي",
+   "sets": "3 × 10–12",
+   "rest": "60 ث",
+   "steps": [
+    "ظبّط المسند فوق ركبك والمسند التاني فوق الكعب.",
+    "اسحب رجلك لتحت ولورا لآخر مدى.",
+    "ارجع ببطء."
+   ],
+   "avoid": [
+    "الوسط يترفع من الكرسي",
+    "الرجوع بسرعة"
+   ],
+   "neck": "",
+   "alt": "Hamstring Curl Machine"
+  },
+  "rdl": {
+   "name": "Dumbbell Romanian Deadlift",
+   "ar": "رفعة رومانية بالدمبل",
+   "img": "Stiff-Legged_Dumbbell_Deadlift",
+   "machine": "Dumbbells",
+   "muscles": "الفخذ الخلفي • المؤخرة • أسفل الضهر",
+   "sets": "3 × 10–12",
+   "rest": "90 ث",
+   "steps": [
+    "اقف ودمبل في كل إيد قدام فخادك وركبك مثنية شوية.",
+    "ادفع الحوض لورا ونزّل الدمبل قريب من رجلك وضهرك مفرود.",
+    "اطلع بضغط المؤخرة."
+   ],
+   "avoid": [
+    "تقويس الضهر",
+    "النزول تحت الركبة بكتير"
+   ],
+   "neck": "عينك على الأرض قدامك بشوية، متشدش رقبتك لفوق.",
+   "alt": "Back Extension"
+  },
+  "stepup": {
+   "name": "Dumbbell Step-Up",
+   "ar": "طلوع على البنش بالدمبل",
+   "img": "Dumbbell_Step_Ups",
+   "machine": "Bench or box + Dumbbells",
+   "muscles": "الفخذ الأمامي • المؤخرة",
+   "sets": "3 × 8–10 لكل رجل",
+   "rest": "60 ث",
+   "steps": [
+    "حط رجل كاملة على بنش مش عالي.",
+    "اطلع بدفع الكعب اللي فوق من غير ما تزق بالرجل اللي تحت.",
+    "انزل ببطء وبدّل بعد ما تخلّص."
+   ],
+   "avoid": [
+    "بنش عالي أوي",
+    "الركبة تدخل لجوه"
+   ],
+   "neck": "الدمبل خفيف كفاية إن كتافك متترفعش.",
+   "alt": "Dumbbell Split Squat"
+  },
+  "abductor": {
+   "name": "Hip Abduction Machine",
+   "ar": "فتح الحوض على الجهاز",
+   "img": "Thigh_Abductor",
+   "machine": "Hip Abduction Machine",
+   "muscles": "الجانب الخارجي للحوض • المؤخرة",
+   "sets": "2 × 12–15",
+   "rest": "60 ث",
+   "steps": [
+    "اقعد وضهرك على المسند والمساند على جنب ركبك.",
+    "افتح رجلك لبره لآخر مدى واثبت ثانية.",
+    "ارجع ببطء."
+   ],
+   "avoid": [
+    "الرمي والسرعة"
+   ],
+   "neck": "",
+   "alt": "Glute Bridge"
+  },
+  "adductor": {
+   "name": "Hip Adduction Machine",
+   "ar": "قفل الحوض على الجهاز",
+   "img": "Thigh_Adductor",
+   "machine": "Hip Adduction Machine",
+   "muscles": "الفخذ الداخلي",
+   "sets": "2 × 12–15",
+   "rest": "60 ث",
+   "steps": [
+    "اقعد والمساند على جوه ركبك.",
+    "ضم رجلك لجوه واثبت ثانية.",
+    "ارجع ببطء من غير ما تفتح زيادة."
+   ],
+   "avoid": [
+    "الرمي والسرعة"
+   ],
+   "neck": "",
+   "alt": "Hip Abduction Machine"
+  },
+  "seatcalf": {
+   "name": "Seated Calf Raise",
+   "ar": "سمانة وأنت قاعد",
+   "img": "Seated_Calf_Raise",
+   "machine": "Seated Calf Machine",
+   "muscles": "السمانة",
+   "sets": "3 × 12–15",
+   "rest": "60 ث",
+   "steps": [
+    "اقعد والمسند فوق ركبك وصوابع رجلك على الطرف.",
+    "ارفع كعبك لآخر مدى واثبت ثانية.",
+    "نزّل كعبك ببطء لحد ما تحس شد."
+   ],
+   "avoid": [
+    "حركة نصية سريعة"
+   ],
+   "neck": "",
+   "alt": "Calf Press (Leg Press)"
+  },
+  "onearmcable": {
+   "name": "One-Arm Cable Row",
+   "ar": "سحب ضهر بالكابل بإيد واحدة",
+   "img": "Seated_One-arm_Cable_Pulley_Rows",
+   "machine": "Cable (low) + single handle",
+   "muscles": "الضهر • بين لوحي الكتف • البايسبس",
+   "sets": "3 × 10–12 لكل ناحية",
+   "rest": "60 ث",
+   "steps": [
+    "اقعد قدام الكابل وامسك المقبض بإيد واحدة.",
+    "اسحب المقبض لوسطك والكوع قريب من جسمك.",
+    "ارجع ببطء ودراعك يتفرد."
+   ],
+   "avoid": [
+    "لف الجسم",
+    "رفع الكتف ناحية الودن"
+   ],
+   "neck": "كتافك لتحت طول الحركة.",
+   "alt": "Seated Cable Row"
+  },
+  "assistpull": {
+   "name": "Assisted Pull-Up",
+   "ar": "عقلة بمساعدة",
+   "img": "Band_Assisted_Pull-Up",
+   "machine": "Assisted Pull-Up Machine (or band)",
+   "muscles": "الضهر العريض • البايسبس",
+   "sets": "3 × 6–10",
+   "rest": "90 ث",
+   "steps": [
+    "اختار وزن مساعدة كبير في الأول.",
+    "اسحب نفسك لفوق لحد ما دقنك تقرب من البار.",
+    "انزل ببطء لحد ما دراعك يتفرد."
+   ],
+   "avoid": [
+    "التمرجح",
+    "مد الراس لقدام"
+   ],
+   "neck": "متشدش رقبتك عشان توصل للبار، صدرك هو اللي يطلع.",
+   "alt": "Lat Pulldown"
+  },
+  "rearcable": {
+   "name": "Cable Rear Delt Fly",
+   "ar": "فتح خلفي بالكابل",
+   "img": "Cable_Rear_Delt_Fly",
+   "machine": "Cable (two pulleys)",
+   "muscles": "الكتف الخلفي • بين لوحي الكتف",
+   "sets": "2 × 12–15",
+   "rest": "60 ث",
+   "steps": [
+    "امسك الكابلين وإيديك متقاطعين قدامك.",
+    "افتح دراعاتك لبره ولورا والكوع مثني بسيط.",
+    "ارجع ببطء."
+   ],
+   "avoid": [
+    "وزن تقيل والجسم يتهز"
+   ],
+   "neck": "من أحسن التمارين لوضعية الكتف والرقبة.",
+   "alt": "Reverse Fly Machine"
+  },
+  "inclinerow": {
+   "name": "Chest-Supported Dumbbell Row",
+   "ar": "سحب ضهر بالدمبل على البنش المايل",
+   "img": "Dumbbell_Incline_Row",
+   "machine": "Incline bench + Dumbbells",
+   "muscles": "الضهر • بين لوحي الكتف",
+   "sets": "3 × 10–12",
+   "rest": "60 ث",
+   "steps": [
+    "نام على بطنك على بنش مايل ودمبل في كل إيد.",
+    "اسحب الدمبلز لجنب وسطك واضغط لوحي الكتف.",
+    "انزل ببطء."
+   ],
+   "avoid": [
+    "إبعاد الصدر عن المسند"
+   ],
+   "neck": "صدرك على المسند بيريّح الضهر والرقبة.",
+   "alt": "Chest-Supported Row Machine"
+  },
+  "underpull": {
+   "name": "Underhand Pulldown",
+   "ar": "سحب عالي بقبضة عكسية",
+   "img": "Underhand_Cable_Pulldowns",
+   "machine": "Lat Pulldown Machine",
+   "muscles": "الضهر العريض • البايسبس",
+   "sets": "3 × 10–12",
+   "rest": "90 ث",
+   "steps": [
+    "امسك البار وكفوفك ناحيتك بعرض كتفك.",
+    "اسحب البار لأعلى صدرك ونزّل كتافك لتحت.",
+    "ارجع ببطء."
+   ],
+   "avoid": [
+    "التمرجح والميل الكبير"
+   ],
+   "neck": "البار هو اللي ييجي لصدرك، مش راسك تروحله.",
+   "alt": "Lat Pulldown"
+  },
+  "crossover": {
+   "name": "Cable Crossover",
+   "ar": "كروس أوفر بالكابل",
+   "img": "Cable_Crossover",
+   "machine": "Cable (two high pulleys)",
+   "muscles": "الصدر",
+   "sets": "2 × 12–15",
+   "rest": "60 ث",
+   "steps": [
+    "اقف في النص وامسك الكابلين ورجل قدام شوية.",
+    "ضم إيديك قدامك في قوس واسع والكوع مثني بسيط.",
+    "ارجع ببطء لحد ما تحس شد خفيف."
+   ],
+   "avoid": [
+    "ثني الكوع وتحويلها لضغط",
+    "رفع الكتاف"
+   ],
+   "neck": "",
+   "alt": "Pec Deck (Butterfly)"
+  },
+  "pushup": {
+   "name": "Push-Up",
+   "ar": "ضغط",
+   "img": "Pushups",
+   "machine": "Bodyweight (hands on a bench is easier)",
+   "muscles": "الصدر • الترايسبس • الكتف الأمامي",
+   "sets": "3 × 8–12",
+   "rest": "60 ث",
+   "steps": [
+    "إيديك أعرض من كتفك شوية وجسمك خط مستقيم.",
+    "انزل لحد ما صدرك يقرب من الأرض.",
+    "اطلع وأنت شادد بطنك."
+   ],
+   "avoid": [
+    "الوسط ينزل لتحت",
+    "الراس تقع لقدام"
+   ],
+   "neck": "راسك على خط ضهرك، ولو تقيل حط إيديك على بنش.",
+   "alt": "Chest Press Machine"
+  },
+  "inclinemach": {
+   "name": "Incline Chest Press Machine",
+   "ar": "ضغط صدر عالي على الجهاز",
+   "img": "Leverage_Incline_Chest_Press",
+   "machine": "Incline Chest Press Machine",
+   "muscles": "أعلى الصدر • الكتف الأمامي • الترايسبس",
+   "sets": "3 × 10–12",
+   "rest": "90 ث",
+   "steps": [
+    "ظبّط الكرسي بحيث المقابض في مستوى أعلى صدرك.",
+    "ادفع لقدام ولفوق من غير قفل الكوع.",
+    "ارجع ببطء."
+   ],
+   "avoid": [
+    "الضهر يبعد عن المسند",
+    "رفع الكتاف ناحية ودانك"
+   ],
+   "neck": "راسك مسنودة وكتافك لتحت.",
+   "alt": "Chest Press Machine"
+  },
+  "dbfly": {
+   "name": "Dumbbell Fly",
+   "ar": "فتح صدر بالدمبل",
+   "img": "Dumbbell_Flyes",
+   "machine": "Flat bench + Dumbbells",
+   "muscles": "الصدر",
+   "sets": "2 × 12–15",
+   "rest": "60 ث",
+   "steps": [
+    "نام على البنش والدمبلز فوق صدرك والكوع مثني بسيط.",
+    "افتح دراعاتك للجنب ببطء لحد ما تحس شد خفيف.",
+    "ضمهم لفوق تاني."
+   ],
+   "avoid": [
+    "النزول تحت مستوى الكتف بكتير",
+    "وزن تقيل"
+   ],
+   "neck": "راسك على البنش طول الوقت.",
+   "alt": "Pec Deck (Butterfly)"
+  },
+  "dipmach": {
+   "name": "Seated Dip Machine",
+   "ar": "ديبس على الجهاز",
+   "img": "Dip_Machine",
+   "machine": "Seated Dip Machine",
+   "muscles": "الترايسبس • الصدر",
+   "sets": "2 × 10–12",
+   "rest": "60 ث",
+   "steps": [
+    "اقعد وامسك المقابض جنبك.",
+    "ادفع لتحت لحد ما دراعك يتفرد.",
+    "ارجع ببطء لحد ما الكوع يبقى زاوية قائمة تقريبًا."
+   ],
+   "avoid": [
+    "رفع الكتاف ناحية ودانك",
+    "النزول زيادة"
+   ],
+   "neck": "كتافك لتحت طول الحركة.",
+   "alt": "Triceps Machine"
+  },
+  "preacher": {
+   "name": "Machine Preacher Curl",
+   "ar": "بايسبس على جهاز البريتشر",
+   "img": "Machine_Preacher_Curls",
+   "machine": "Preacher Curl Machine",
+   "muscles": "البايسبس",
+   "sets": "2 × 10–12",
+   "rest": "60 ث",
+   "steps": [
+    "اقعد ودراعك على المسند وإبطك لازق في طرفه.",
+    "اثني الكوع وارفع المقابض.",
+    "انزل ببطء لحد ما دراعك يتفرد تقريبًا."
+   ],
+   "avoid": [
+    "رفع الكوع من المسند"
+   ],
+   "neck": "",
+   "alt": "Cable Biceps Curl"
+  },
+  "ezcurl": {
+   "name": "EZ-Bar Curl",
+   "ar": "بايسبس بالبار المعوج",
+   "img": "EZ-Bar_Curl",
+   "machine": "EZ curl bar",
+   "muscles": "البايسبس • الساعد",
+   "sets": "2 × 10–12",
+   "rest": "60 ث",
+   "steps": [
+    "اقف وامسك البار بعرض كتفك والكوع جنبك.",
+    "اثني الكوع وارفع البار لصدرك.",
+    "انزل ببطء."
+   ],
+   "avoid": [
+    "التمرجح بالضهر"
+   ],
+   "neck": "",
+   "alt": "Dumbbell Biceps Curl"
+  },
+  "revpush": {
+   "name": "Reverse-Grip Pushdown",
+   "ar": "ترايسبس بقبضة عكسية",
+   "img": "Reverse_Grip_Triceps_Pushdown",
+   "machine": "Cable (high) + straight bar",
+   "muscles": "الترايسبس",
+   "sets": "2 × 12–15",
+   "rest": "60 ث",
+   "steps": [
+    "امسك البار وكفوفك لفوق والكوع جنبك.",
+    "ادفع لتحت لحد ما دراعك يتفرد.",
+    "ارجع ببطء."
+   ],
+   "avoid": [
+    "الكوع يتحرك لقدام"
+   ],
+   "neck": "",
+   "alt": "Rope Triceps Pushdown"
+  },
+  "pallof": {
+   "name": "Pallof Press",
+   "ar": "بالوف برس",
+   "img": "Pallof_Press",
+   "machine": "Cable (chest height)",
+   "muscles": "البطن • جانب البطن",
+   "sets": "2 × 8 لكل ناحية",
+   "rest": "45 ث",
+   "steps": [
+    "اقف جنب الكابل وامسك المقبض قدام صدرك.",
+    "افرد دراعك لقدام وقاوم إن الكابل يلفّك.",
+    "ارجع ببطء وبدّل الناحية."
+   ],
+   "avoid": [
+    "لف الجسم"
+   ],
+   "neck": "",
+   "alt": "Dead Bug"
+  },
+  "sideplank": {
+   "name": "Side Plank",
+   "ar": "بلانك جانبي",
+   "img": "Side_Bridge",
+   "machine": "Bodyweight (mat)",
+   "muscles": "جانب البطن • البطن",
+   "sets": "2 × 20–30 ث لكل ناحية",
+   "rest": "30 ث",
+   "steps": [
+    "نام على جنبك والكوع تحت الكتف.",
+    "ارفع وسطك لحد ما جسمك يبقى خط مستقيم.",
+    "اثبت وبدّل الناحية."
+   ],
+   "avoid": [
+    "الوسط ينزل لتحت"
+   ],
+   "neck": "راسك على خط جسمك، متميلهاش.",
+   "alt": "Forearm Plank"
+  },
+  "revcrunch": {
+   "name": "Reverse Crunch",
+   "ar": "كرانش عكسي",
+   "img": "Reverse_Crunch",
+   "machine": "Bodyweight (mat)",
+   "muscles": "البطن",
+   "sets": "2 × 10–12",
+   "rest": "45 ث",
+   "steps": [
+    "نام على ضهرك وإيديك جنبك وركبك مثنية فوق الحوض.",
+    "ارفع الحوض من الأرض بشد البطن.",
+    "انزل ببطء."
+   ],
+   "avoid": [
+    "الرمي والسرعة"
+   ],
+   "neck": "راسك على الأرض طول التمرين.",
+   "alt": "Dead Bug"
   }
  },
  "WORKOUTS": {
