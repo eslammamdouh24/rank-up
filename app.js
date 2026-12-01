@@ -334,8 +334,8 @@ function viewPhoto(id) {
     if (!p) return;
     sheet(`<img class="viewimg" src="${p.data}" alt=""><div class="sheet-row"><b>${nice(p.d)}</b>
       <button class="btn ghost sm danger" id="pdel">${ic('trash')}مسح</button></div>`, (m, close) => {
-      m.querySelector('#pdel').addEventListener('click', () => {
-        if (!ask('تمسح الصورة دي؟ مش هتقدر ترجّعها.')) return;
+      m.querySelector('#pdel').addEventListener('click', async () => {
+        if (!(await ask('تمسح الصورة دي؟ مش هتقدر ترجّعها.', { yes: 'امسح', danger: true }))) return;
         pdel(id).then(() => { S.photos = (S.photos || []).filter(x => x.id !== id); save(); close(); render(true); });
       });
     });
@@ -493,14 +493,16 @@ function award() {
 }
 function showQueue() {
   if (!QUEUE.length || $('.modal')) return;
-  const q = QUEUE.shift(), m = document.createElement('div');
+  const items = QUEUE.splice(0), q = items[0], m = document.createElement('div');
   m.className = 'modal';
+  const big = items.some(x => x.lv || x.badge);
   const top = q.badge ? rankBadge(q.badge, 'big') : q.lv ? `<div class="memo lv">${ic('up')}</div>` : q.ico ? `<div class="memo hi">${ic(q.ico)}</div>` : `<div class="memo">${q.e || ''}</div>`;
-  m.innerHTML = `<div class="mbox">${top}<div class="mtt">${q.t}</div><div class="mss">${q.sub}</div><button class="btn">يلا!</button></div>`;
+  const body = items.length === 1 ? `<div class="mtt">${q.t}</div><div class="mss">${q.sub}</div>`
+    : `<div class="mtt">${items.length} حاجات جديدة</div><div class="mlist">${items.map(x => `<div class="mli">${x.ico ? ic(x.ico) : ic('up')}<span><b>${x.t}</b><small>${x.sub}</small></span></div>`).join('')}</div>`;
+  m.innerHTML = `<div class="mbox">${top}${body}<button class="btn">تمام</button></div>`;
   m.querySelector('button').addEventListener('click', () => { m.remove(); showQueue(); });
   document.body.appendChild(m);
-  burst();
-  if (navigator.vibrate) navigator.vibrate(80);
+  if (big) burst();
 }
 function xpPop(n) {
   const el = document.createElement('div'); el.className = 'xp-pop'; el.innerHTML = `${ic('bolt')}+${n} XP`; document.body.appendChild(el);
@@ -542,9 +544,9 @@ function go(r, opt = {}) {
   if (r.startsWith('exi:') && !route.startsWith('exi:')) exiFrom = route;
   scrollMem[route] = window.scrollY;
   $$('.sheet-bg').forEach(m => { m.classList.remove('open'); setTimeout(() => m.remove(), 220); });   // a sheet never outlives its screen
-  const base = route.split(':')[0];
+  const base = route.split(':')[0], prev = route;
   route = r; stopTimers(); render();
-  if (r.split(':')[0] !== base || r.startsWith('prog:') || r.startsWith('exi:')) { const a = $('#app'); a.classList.remove('enter'); void a.offsetWidth; a.classList.add('enter'); clearTimeout(go.t); go.t = setTimeout(() => a.classList.remove('enter'), 900); }   // never leave content hidden
+  if (r.split(':')[0] !== base || /^(prog|exi|me|trophies):/.test(r) || /^(me|trophies):/.test(prev)) { const a = $('#app'); a.classList.remove('enter'); void a.offsetWidth; a.classList.add('enter'); clearTimeout(go.t); go.t = setTimeout(() => a.classList.remove('enter'), 900); }   // never leave content hidden
   window.scrollTo(0, opt.top || r.startsWith('flow') ? 0 : (scrollMem[r] || 0));
 }
 function render(keepScroll) {
@@ -564,6 +566,8 @@ function render(keepScroll) {
   award();
 }
 const BIND = {};
+const mrow = (attrs, icon, title, val = '', iconStyle = '') => `<button class="mrow" ${attrs}><span class="mi" ${iconStyle}>${ic(icon)}</span><span class="mt">${title}</span>${val ? `<span class="mv">${val}</span>` : ''}${ic('chev')}</button>`;
+const backTo = (to, label) => `<button class="back" data-go="${to}">${ic('back')}${label}</button>`;
 const header = (title, right = '') => `<div class="ph"><h1>${title}</h1>${right}</div>`;
 const segs = (id, cur, items) => `<div class="seg" id="${id}">${items.map(([v, l]) => `<button data-v="${v}" class="${cur === v ? 'on' : ''}">${l}</button>`).join('')}</div>`;
 function bindSeg(id, set) { $$('#' + id + ' button').forEach(b => b.addEventListener('click', () => { set(b.dataset.v); window.scrollTo(0, 0); render(); })); }
@@ -581,8 +585,8 @@ function stepDone(st, log) {
   return !!log[st.id];
 }
 function started(d) { const l = S.logs[d]; return !!(l && (l.neck || l.warm || l.cardio || hasDone(d))); }
-function cancelWorkout(d) {
-  if (!ask('هيتمسح كل اللي سجّلته في تمرين النهارده. متأكد؟')) return false;
+async function cancelWorkout(d) {
+  if (!(await ask('هيتمسح كل اللي سجّلته في تمرين النهارده. متأكد؟', { yes: 'الغي التمرين', danger: true }))) return false;
   delete S.logs[d]; save(); toast('اتلغى تمرين النهارده'); return true;
 }
 function row(i, st, log, w, nextIdx) {
@@ -645,11 +649,11 @@ BIND.workout = () => {
     const log = S.logs[d], steps = flowSteps(d), i = steps.findIndex(x => x.id !== 'done' && !stepDone(x, log));
     go('flow:' + (i < 0 ? steps.length - 1 : i));
   });
-  const cw = $('#cancelW'); if (cw) cw.addEventListener('click', () => { if (cancelWorkout(d)) render(true); });
+  const cw = $('#cancelW'); if (cw) cw.addEventListener('click', async () => { if (await cancelWorkout(d)) render(true); });
   const clw = $('#closeW'); if (clw) clw.addEventListener('click', () => { delete S.logs[d]; save(); render(true); });
   $$('[data-pick]').forEach(b => b.addEventListener('click', () => { getLog(d).w = b.dataset.pick; save(); render(true); }));
   const ae = $('#addEx'); if (ae) ae.addEventListener('click', () => addExSheet(d));
-  const ts = $('#toSplit'); if (ts) ts.addEventListener('click', () => { meTab = 'plan'; go('me', { top: true }); });
+  const ts = $('#toSplit'); if (ts) ts.addEventListener('click', () => go('me:split', { top: true }));
   const wc = $('#weekChip'); if (wc) wc.addEventListener('click', weekSheet);
 };
 
@@ -772,7 +776,7 @@ BIND.play = key => {
   });
   $('#pNext').addEventListener('click', () => (PL.i + 1 >= items.length ? finish() : move(PL.i + 1)));
   const pp = $('#pPrev'); if (pp) pp.addEventListener('click', () => move(PL.i - 1));
-  $('#pExit').addEventListener('click', () => { if (PL.i === 0 || ask('توقف الروتين؟ مش هيتحسب.')) { clearInterval(playInt); PL = null; go(playBack || 'today'); } });
+  $('#pExit').addEventListener('click', async () => { if (PL.i === 0 || await ask('توقف الروتين؟ مش هيتحسب.', { yes: 'وقّف' })) { clearInterval(playInt); PL = null; go(playBack || 'today'); } });
   tick(); playInt = setInterval(tick, 200);
 };
 
@@ -1025,8 +1029,7 @@ function vToday() {
   const just = new Set(qs.filter(q => q.done && !lastDone.ids.has(q.id)).map(q => q.id));
   lastDone.ids = new Set(qs.filter(q => q.done).map(q => q.id));
   const C = 2 * Math.PI * 42, pct = nDone / qs.length;
-  let h = `<div class="topbar"><div><div class="brand">RANK UP</div><div class="d">${nice(t)}</div></div><button class="chip" id="weekChip">${ic('cal')}أسبوع ${w} من 12${isRepeat(t) ? ' • تكرار' : ''}</button></div>`;
-  h += playerBar(s);
+  let h = `<div class="topbar"><div><div class="brand">RANK UP</div><div class="d">${nice(t)}</div></div><button class="lvchip" data-go="trophies">${rankBadge(s.rank, 'xs')}<b class="ltr">LV ${s.level}</b></button></div>`;
   if (!past && painAlert(t)) h += painCard();
   const gt = !past && currentType(t);
   if (gt && !realWorkout(t)) {
@@ -1036,11 +1039,7 @@ function vToday() {
   }
   if (weekOf(t) < 1) h += `<p class="small center" style="margin:10px 0 0">برنامج الجيم بيبدأ ${nice(S.start)}</p>`;
   if (s.workouts >= 1 && !S.cloud && (!S.lastBackup || diffDays(t, S.lastBackup) >= 14))
-    h += `<div class="note warn"><span class="ic">${ic('save')}</span><span>بقالك أسبوعين من غير نسخة احتياطية</span><button class="go" id="backupNow">احفظ</button></div>`;
-  // active programs
-  const act = activePrograms();
-  if (act.length) h += `<div class="progstrip">${act.map(p => { const ps = progStats(p); return `<button class="pchip" data-go="prog:${p.id}" style="--c1:${p.c[0]};--c2:${p.c[1]}">
-      <span class="pe">${ic(p.icon)}</span><span><b>${p.name}</b><small>اليوم ${ps.day} من ${p.days}${ps.streak ? ` • ${ic('flame', 'ic-s')}${ps.streak}` : ''}</small></span></button>`; }).join('')}</div>`;
+    h += `<div class="note warn"><span class="ic">${ic('save')}</span><span>بقالك أسبوعين من غير نسخة</span><button class="go" id="backupNow">احفظ</button></div>`;
   // quests
   h += `<div class="qcard"><div class="qhead"><div class="qring"><svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="42" class="bgc" fill="none" stroke-width="9"/>
       <circle cx="50" cy="50" r="42" class="fg" fill="none" stroke-width="9" stroke-linecap="round" stroke-dasharray="${C}" stroke-dashoffset="${C}" data-k="qring" data-off="${C * (1 - pct)}"/></svg>
@@ -1050,8 +1049,12 @@ function vToday() {
     ${past ? `<div class="qpast">${ic('edit')}<span>بتسجّل ليوم فات</span><button id="qToday">رجوع للنهارده</button></div>` : ''}
     ${qs.filter(q => !q.done || just.has(q.id)).map(q => questRow(q, just.has(q.id))).join('')}
     ${(() => { const dn = qs.filter(q => q.done && !just.has(q.id)); return dn.length ? `<button class="qfold" id="qFold">${ic('check')}<span>خلصت ${dn.length}</span>${ic(showDone ? 'up' : 'down')}</button>${showDone ? dn.map(q => questRow(q)).join('') : ''}` : ''; })()}</div>`;
-  h += bossCard(t);
-  if (!past && parseD(d).getDay() === 4) h += `<button class="task" data-go="progress" data-ptab="week">${ic('msg')}<span>ابعت متابعة الأسبوع</span>${xpT(30)}</button>`;
+  { // quiet rows: boss of the week, running programs, Thursday message
+    const b = bossOf(calWeek(t)), rows = [mrow('id="bossCard"', 'target', b.won ? `${b.name} • اتهزم ✓` : `زعيم الأسبوع: ${b.name}`, b.won ? '' : `HP ${b.hp}%`, `style="background:${b.won ? 'var(--acc)' : 'var(--hp)'};color:${b.won ? 'var(--on-acc)' : '#fff'}"`)];
+    activePrograms().forEach(p => { const ps = progStats(p); rows.push(mrow(`data-go="prog:${p.id}"`, p.icon, p.name, `${ps.day} / ${p.days}`, `style="background:${p.c[0]};color:#121310"`)); });
+    if (!past && parseD(d).getDay() === 4) rows.push(mrow('data-go="progress" data-ptab="week"', 'msg', 'ابعت متابعة الأسبوع', '+30 XP'));
+    h += `<div class="menu">${rows.join('')}</div>`;
+  }
   h += actsBlock(d);
   h += `<div class="morelinks"><button class="tlink" id="addAct">${ic('plus')}سجّل نشاط</button>${!past && !currentType(d) ? `<button class="tlink" data-pick="${rotation(w)[0]}">${ic('dumbbell')}تمرين جيم إضافي</button>` : ''}</div>`;
   return h;
@@ -1101,19 +1104,17 @@ BIND.today = () => {
   const qt = $('#qToday'); if (qt) qt.addEventListener('click', () => { qDay = null; render(true); });
   const qf = $('#qFold'); if (qf) qf.addEventListener('click', () => { showDone = !showDone; render(true); });
   $$('[data-pick]').forEach(b => b.addEventListener('click', () => { getLog(d).w = b.dataset.pick; save(); go('workout'); }));
-  const wc = $('#weekChip'); if (wc) wc.addEventListener('click', weekSheet);
   const bc = $('#bossCard'); if (bc) bc.addEventListener('click', bossSheet);
   const bk = $('#backupNow'); if (bk) bk.addEventListener('click', exportData);
   const po = $('#painOk'); if (po) po.addEventListener('click', () => { S.painAck = today(); save(); render(true); });
   bindActs(d);
-  if ($('.qrow.pop')) setTimeout(() => burst(40), 120);
 };
 
 // ================================================================== PROGRAM PAGE
 function vProg(id) {
   const p = PROGRAMS.find(x => x.id === id); if (!p) return vJourney();
   const st = progState(id), on = isActive(id), ps = progStats(p), d = today();
-  let h = `<button class="back" data-go="trophies">${ic('back')}الرحلة</button>
+  let h = `${backTo('trophies:programs', 'البرامج')}
     <div class="phero" style="--c1:${p.c[0]};--c2:${p.c[1]}"><div class="pe big">${ic(p.icon)}</div><h1>${p.name}</h1><div class="small ltr">${p.en}</div>
     ${on ? `<div class="pday"><b data-count="${ps.day}">0</b><span>من ${p.days} يوم</span></div><div class="qbar light"><i data-w="${Math.round(ps.day / p.days * 100)}" style="width:0"></i></div>
       <div class="pstats"><span>${ic('flame')}${ps.streak} ورا بعض</span><span>${ic('check')}${ps.kept} يوم اتحسب</span><span>${ic('bolt')}${ps.perfect} مثالي</span></div>` : ''}</div>
@@ -1146,37 +1147,41 @@ BIND.prog = id => {
   const d = today();
   $$('[data-q]').forEach(b => b.addEventListener('click', () => doQuest(b.dataset.q, d)));
   const ps = $('#pStart'); if (ps) ps.addEventListener('click', () => { startProgram(id); burst(); toast('يلا بينا! اليوم 1 🚀'); render(); window.scrollTo(0, 0); });
-  const prs = $('#pRestart'); if (prs) prs.addEventListener('click', () => { if (ask('تبدأ البرنامج من اليوم 1؟ اللوحة هتبدأ من جديد.')) { startProgram(id); toast('يلا من الأول! اليوم 1 🚀'); render(); window.scrollTo(0, 0); } });
+  const prs = $('#pRestart'); if (prs) prs.addEventListener('click', async () => { if (await ask('تبدأ البرنامج من اليوم 1؟ اللوحة هتبدأ من جديد.', { yes: 'ابدأ من الأول' })) { startProgram(id); toast('يلا من الأول! اليوم 1 🚀'); render(); window.scrollTo(0, 0); } });
   const pst = $('#pStop'); if (pst) pst.addEventListener('click', () => withUndo('البرنامج اتوقف', () => stopProgram(id)));
 };
 
 // ================================================================== JOURNEY TAB (rank, title, attributes, programs, trophies)
-function vJourney() {
+function vJourney(sub) {
   const s = stats(), got = TROPHIES.filter(t => S.trophies && S.trophies[t[0]]).length, nextRank = RANKS.find(r => r[0] > s.level);
-  let h = header('الرحلة') + `<div class="hero-rank">${rankBadge(s.rank, 'big')}
-    <div class="lv">LV <span data-k="lv" data-count="${s.level}">0</span></div><div class="ptitle2">«${playerTitle()}»</div><div class="rn">رتبة ${s.rank[1]} • ${s.rank[2]}</div>
-    <div class="xpbar" style="margin-top:14px"><i data-w="${Math.round(s.into / s.need * 100)}" style="width:0"></i></div>
-    <div class="xpt"><span class="ltr">${s.into} / ${s.need} XP</span>${nextRank ? ` • الرتبة ${nextRank[1]} عند مستوى ${nextRank[0]}` : ' • أعلى رتبة'}</div></div>`;
-  h += '<h2>البرامج • اختار تحدي</h2>' + PROGRAMS.map(p => {
+  const back = (t, right = '') => backTo('trophies', 'الرحلة') + header(t, right);
+  if (sub === 'programs') return back('البرامج') + `<p class="small" style="margin-top:-4px">اختار تحدي وابدأ وقت ما تحب. ممكن أكتر من واحد مع بعض.</p>` + PROGRAMS.map(p => {
     const st = progState(p.id), on = isActive(p.id), ps = progStats(p);
     const state = on ? `اليوم ${ps.day} من ${p.days}${ps.streak ? ` • ${ic('flame', 'ic-s')}${ps.streak}` : ''}` : st && st.done ? 'خلّصته ✓' : st && st.stopped ? 'متوقف' : `${p.days} يوم`;
     return `<button class="progcard ${on ? 'on' : ''}" data-go="prog:${p.id}" style="--c1:${p.c[0]};--c2:${p.c[1]}"><span class="pe">${ic(p.icon)}</span>
       <span class="pci"><b>${p.name}</b><small>${state}</small>${on ? `<span class="qbar"><i data-w="${Math.round(ps.day / p.days * 100)}" style="width:0"></i></span>` : ''}</span>
       <span class="pgo">${on ? ic('chev') : 'ابدأ'}</span></button>`;
   }).join('');
-  const tro = t => `<div class="trophy ${S.trophies && S.trophies[t[0]] ? 'on' : ''}"><div class="ti">${ic(TROPHY_IC[t[0]] || 'trophy')}</div><b>${t[2]}</b><span>${t[3]}</span></div>`;
-  const earned = TROPHIES.filter(t => S.trophies && S.trophies[t[0]]), locked = TROPHIES.filter(t => !(S.trophies && S.trophies[t[0]]));
-  h += `<h2>الكؤوس • ${got} من ${TROPHIES.length}</h2><div class="tgrid">${earned.concat(locked.slice(0, 3)).map(tro).join('')}</div>`;
-  if (locked.length > 3) h += `<details class="acc" style="margin-top:12px"><summary><span class="ico">${ic('trophy')}</span>باقي الكؤوس (${locked.length - 3})<span class="chev">${ic('chev')}</span></summary><div class="in"><div class="tgrid">${locked.slice(3).map(tro).join('')}</div></div></details>`;
-  h += `<details class="acc"><summary><span class="ico">${ic('chart')}</span>قدراتك<span class="chev">${ic('chev')}</span></summary><div class="in attrs">${attrs(s).map(([n, i, a]) => `<div class="attr"><span class="ai">${ic(i)}</span><b>${n}</b>
-    <div class="abar"><i data-w="${Math.round(a.f * 100)}" style="width:0"></i></div><span class="alv">LV <span data-count="${a.l}">0</span></span></div>`).join('')}
-    <p class="small" style="margin:8px 0 0">بتزيد من اللي بتعمله بجد: التمرين والمشي والأكل والنوم والرقبة.</p></div></details>`;
-  h += `<details class="acc"><summary><span class="ico">${ic('layers')}</span>الرتب<span class="chev">${ic('chev')}</span></summary><div class="in">
-    <div class="ranks">${RANKS.map(r => `<div>${rankBadge(r, 'sm' + (r[1] === s.rank[1] ? ' cur' : ''))}<span>${r[2]}</span><small>LV ${r[0]}</small></div>`).join('')}</div></div></details>`;
-  h += `<details class="acc"><summary><span class="ico">${ic('bolt')}</span>إزاي تجمع XP<span class="chev">${ic('chev')}</span></summary><div class="in">${[['كل مجموعة', 10], ['الإحماء • المشي • الإطالات', 20], ['تمرين كامل', 100], ['رقم قياسي', 25],
+  if (sub === 'cups') {
+    const tro = t => `<div class="trophy ${S.trophies && S.trophies[t[0]] ? 'on' : ''}"><div class="ti">${ic(TROPHY_IC[t[0]] || 'trophy')}</div><b>${t[2]}</b><span>${t[3]}</span></div>`;
+    const earned = TROPHIES.filter(t => S.trophies && S.trophies[t[0]]), locked = TROPHIES.filter(t => !(S.trophies && S.trophies[t[0]]));
+    return back('الكؤوس', `<span class="chip">${got} / ${TROPHIES.length}</span>`) + (earned.length ? `<div class="tgrid">${earned.map(tro).join('')}</div>` : '')
+      + `<h2>الجاي</h2><div class="tgrid">${locked.map(tro).join('')}</div>`;
+  }
+  if (sub === 'stats') return back('قدراتك') + `<div class="card attrs">${attrs(s).map(([n, i, a]) => `<div class="attr"><span class="ai">${ic(i)}</span><b>${n}</b>
+    <div class="abar"><i data-w="${Math.round(a.f * 100)}" style="width:0"></i></div><span class="alv">LV <span data-count="${a.l}">0</span></span></div>`).join('')}</div>
+    <p class="small center">بتزيد من اللي بتعمله بجد: التمرين والمشي والأكل والنوم والرقبة.</p>`;
+  if (sub === 'ranks') return back('الرتب') + `<div class="card"><div class="ranks">${RANKS.map(r => `<div>${rankBadge(r, 'sm' + (r[1] === s.rank[1] ? ' cur' : ''))}<span>${r[2]}</span><small>LV ${r[0]}</small></div>`).join('')}</div></div>`;
+  if (sub === 'xp') return back('إزاي تجمع XP') + `<div class="card">${[['كل مجموعة', 10], ['الإحماء • المشي • الإطالات', 20], ['تمرين كامل', 100], ['رقم قياسي', 25],
     ['روتين الرقبة أو الضهر', 50], ['كل استراحة وضعية (لحد 3 في اليوم)', 10], ['مجموعة تسخين', 5], ['نوم 7 ساعات', 15], ['يوم اتحسب في برنامج', 30], ['يوم مثالي', 20], ['هزيمة زعيم الأسبوع', 150], ['يوم 7,000 خطوة', 15], ['أي نشاط: كل 3 دقايق', 2],
-    ['تسجيل الوزن', 10], ['هدف البروتين', 20], ['هدف المية', 10], ['المقاسات', 50], ['صورة تقدّم', 20], ['رسالة الأسبوع', 30]].map(([a, b]) => `<div class="xprow"><span>${a}</span><b>+${b}</b></div>`).join('')}</div></details>`;
-  return h;
+    ['تسجيل الوزن', 10], ['هدف البروتين', 20], ['هدف المية', 10], ['المقاسات', 50], ['صورة تقدّم', 20], ['رسالة الأسبوع', 30]].map(([a, b]) => `<div class="xprow"><span>${a}</span><b>+${b}</b></div>`).join('')}</div>`;
+  const act = activePrograms().length, top = attrs(s).reduce((a, x) => x[2].l > a[2].l ? x : a);
+  return header('الرحلة') + `<div class="hero-rank">${rankBadge(s.rank, 'big')}
+    <div class="lv">LV <span data-k="lv" data-count="${s.level}">0</span></div><div class="ptitle2">«${playerTitle()}»</div>
+    <div class="xpbar" style="margin-top:14px"><i data-w="${Math.round(s.into / s.need * 100)}" style="width:0"></i></div>
+    <div class="xpt"><span class="ltr">${s.into} / ${s.need} XP</span>${nextRank ? ` • الرتبة ${nextRank[1]} عند مستوى ${nextRank[0]}` : ' • أعلى رتبة'}</div></div>
+    <div class="menu">${mrow('data-go="trophies:programs"', 'target', 'البرامج', act ? `${act} شغالة` : '')}${mrow('data-go="trophies:cups"', 'trophy', 'الكؤوس', `${got} / ${TROPHIES.length}`)}
+    ${mrow('data-go="trophies:stats"', 'chart', 'قدراتك', `${top[0]} • LV ${top[2].l}`)}${mrow('data-go="trophies:ranks"', 'layers', 'الرتب', `${s.rank[1]} • ${s.rank[2]}`)}${mrow('data-go="trophies:xp"', 'bolt', 'إزاي تجمع XP')}</div>`;
 }
 
 // ------------------------------------------------------------------ week control (repeat a week, the program waits for you)
@@ -1379,7 +1384,7 @@ function exitSheet(d) {
     <button class="btn ghost" id="pauseW">${ic('pause')}وقّف دلوقتي وارجع</button>
     <button class="btn ghost danger" id="cancelW2">${ic('trash')}إلغاء التمرين ومسح اللي اتسجّل</button>`, (m, close) => {
     m.querySelector('#pauseW').addEventListener('click', () => { close(); go('workout'); });
-    m.querySelector('#cancelW2').addEventListener('click', () => { if (cancelWorkout(d)) { close(); go('workout', { top: true }); } });
+    m.querySelector('#cancelW2').addEventListener('click', async () => { if (await cancelWorkout(d)) { close(); go('workout', { top: true }); } });
   });
 }
 function howSheet(k) {
@@ -1537,8 +1542,8 @@ BIND.flow = arg => {
   const hb = $('#howBtn'); if (hb) hb.addEventListener('click', () => howSheet(it.k));
   const swb = $('#swapBtn'); if (swb) swb.addEventListener('click', () => swapSheet(d, it));
   const rm = $('#removeEx');
-  if (rm) rm.addEventListener('click', () => {
-    if (!ask('تشيل التمرين ده من تمرين النهارده؟')) return;
+  if (rm) rm.addEventListener('click', async () => {
+    if (!(await ask('تشيل التمرين ده من تمرين النهارده؟', { yes: 'شيله' }))) return;
     const idx = (log.extra || []).findIndex(x => x.k === it.k);
     if (idx >= 0) log.extra.splice(idx, 1);
     delete log.ex[it.k]; save(); stopTimers(); render(); window.scrollTo(0, 0);
@@ -1774,7 +1779,6 @@ BIND.meas = () => {
 };
 
 // ------------------------------------------------------------------ ME (3 sections)
-let meTab = 'profile';
 const INFO = [
   ['rules', 'القواعد', `<ol><li><b>الأداء قبل الوزن.</b> الحركة النضيفة البطيئة أهم من التقيل.</li>
     <li><b>سيب عدات في الخزان:</b> وقّف وأنت لسه قادر تعمل 2–3 زيادة.</li>
@@ -1803,10 +1807,26 @@ const INFO = [
     <p class="small">دكتور فورًا لو: ضعف أو تنميل في الدراع • صعوبة في المشي • سخونية مع تيبّس.</p>`],
 ];
 const pv = k => String(S.profile[k] == null ? '' : S.profile[k]);
-function vMe() {
-  let h = header('أنا', meTab === 'profile' ? `<button class="tlink" data-go="edit">${ic('edit')}تعديل</button>` : '') +
-    segs('mtabs', meTab, [['profile', 'بياناتي'], ['plan', 'خطتي'], ['settings', 'الإعدادات']]);
-  return h + ({ profile: mProfile, plan: mPlan, settings: mSettings }[meTab] || mProfile)();
+const ME_MENU = [
+  ['profile', 'user', 'بياناتي', () => { const v = ['age', 'height'].map(pv).filter(Boolean).join(' • '); return v ? `<span lang="ar" dir="auto">${esc(v)}</span>` : ''; }],
+  ['split', 'layers', 'نظام الجيم', () => S.split === 'focus' ? 'Focus Days' : 'Full Body'],
+  ['plan', 'book', 'خطتي', () => ''],
+  ['library', 'dumbbell', 'كل التمارين', () => Object.keys(EX).length],
+  null,
+  ['look', 'sun', 'المظهر والصوت', () => ({ dark: 'غامق', light: 'فاتح', auto: 'تلقائي' })[S.theme] || ''],
+  ['notif', 'bolt', 'الإشعارات', () => S.notif && S.notif.on ? 'شغالة' : 'مقفولة'],
+  ['data', 'save', 'النسخة الاحتياطية', () => S.cloud ? 'على السحابة' : S.lastBackup ? short(S.lastBackup) : ''],
+  ['more', 'rules', 'خيارات تانية', () => ''],
+];
+function vMe(sub) {
+  const item = ME_MENU.find(x => x && x[0] === sub);
+  if (!item) {
+    const groups = [[], []]; let g = 0;
+    ME_MENU.forEach(x => { if (!x) { g = 1; return; } groups[g].push(mrow(`data-go="me:${x[0]}"`, x[1], x[2], x[3]())); });
+    return header('أنا') + groups.map(r => `<div class="menu">${r.join('')}</div>`).join('');
+  }
+  const top = backTo('me', 'أنا') + header(item[2], sub === 'profile' ? `<button class="tlink" data-go="edit">${ic('edit')}تعديل</button>` : '');
+  return top + ({ profile: mProfile, split: splitCard, plan: mPlan, library: mLibrary, look: mLook, notif: notifCard, data: mData, more: mMore }[sub])();
 }
 function mProfile() {
   const empty = !PROFILE.some(([, rows]) => rows.some(([k]) => pv(k)));
@@ -1814,7 +1834,7 @@ function mProfile() {
   let h = `<div class="card"><div class="profile"><div class="avatar">${ic('user')}</div><div><b style="font-size:19px">بياناتي</b>
     <div class="pchips">${chips.map(c => `<span class="chip" lang="ar" dir="auto">${esc(c)}</span>`).join('')}</div></div></div></div>`;
   if (empty) return h + `<div class="empty">${ic('up')}<b>بياناتك لسه مش هنا</b><span>استرجع ملف بياناتك من الإعدادات، أو دوس تعديل.</span>
-    <button class="btn" id="goSettings">افتح الإعدادات</button></div>`;
+    <button class="btn" data-go="me:data">افتح النسخة الاحتياطية</button></div>`;
   const n = k => num(pv(k).replace(/[^\d.]/g, ''));
   const ws = Object.keys(S.weights).sort(), sw = startWeight(), cur = ws.length ? S.weights[ws[ws.length - 1]] : sw, ht = n('height');
   const g = (pv('goal12').match(/\d+(?:\.\d+)?/g) || []).map(Number).filter(x => x > 30 && x < 300).slice(0, 2);
@@ -1852,41 +1872,44 @@ const SPLITS = [
 ];
 function splitCard() {
   const cur = S.split === 'focus' ? 'focus' : 'full';
-  return `<h2 style="margin-top:4px">نظام الجيم</h2>${SPLITS.map(([v, e, t, sub]) => `<button class="choice ${cur === v ? 'sel' : ''}" data-split="${v}">
+  return `${SPLITS.map(([v, e, t, sub]) => `<button class="choice ${cur === v ? 'sel' : ''}" data-split="${v}">
       <span class="dot" style="background:${cur === v ? 'var(--ok)' : 'var(--surface-3)'}">${cur === v ? ic('check') : ''}</span>
       <span><b>${t}</b> ${en(e)}<small>${sub}</small></span></button>`).join('')}
     <div class="callout">${ic('info')}<span>الاتنين مبنيين على نفس العلم: اللي بيفرق فعلًا هو إن كل عضلة تاخد مجموعات كفاية في الأسبوع وتشتغل مرتين. تقسيمة «عضلة واحدة في اليوم» بـ 3 أيام بس مش مناسبة: كل عضلة هتشتغل مرة واحدة في الأسبوع، ولو فوّت يوم هتفضل أسبوعين من غيرها.<br><small>المصادر: Schoenfeld وزمايله 2016 • مراجعات 2018–2019 عن عدد مرات التمرين</small></span></div>`;
 }
 function mPlan() {
-  let h = splitCard() + INFO.map(([icn, t, body]) => `<details class="acc"><summary><span class="ico">${ic(icn)}</span>${t}<span class="chev">${ic('chev')}</span></summary><div class="in">${nr(body)}</div></details>`).join('');
-  h += `<h2>كل التمارين</h2><div class="card">${Object.keys(EX).map(k => `<button class="exrow" data-go="exi:${k}">
-    <img loading="lazy" decoding="async" src="${img(EX[k].img)}" alt=""><div class="n"><b>${EX[k].name}</b><span>${EX[k].ar}</span></div><span class="muted">${ic('chev')}</span></button>`).join('')}</div>`;
-  return h;
+  return INFO.map(([icn, t, body]) => `<details class="acc"><summary><span class="ico">${ic(icn)}</span>${t}<span class="chev">${ic('chev')}</span></summary><div class="in">${nr(body)}</div></details>`).join('');
 }
-function mSettings() {
-  return `<h2 style="margin-top:4px">المظهر</h2><div class="card">
+function mLibrary() {
+  return `<div class="card flush">${Object.keys(EX).map(k => `<button class="exrow" data-go="exi:${k}">
+    <img loading="lazy" decoding="async" src="${img(EX[k].img)}" alt=""><div class="n"><b>${EX[k].name}</b><span>${EX[k].ar}</span></div><span class="muted">${ic('chev')}</span></button>`).join('')}</div>`;
+}
+function mLook() {
+  return `<div class="card">
     <div class="seg">${[['dark', 'moon', 'غامق'], ['light', 'sun', 'فاتح'], ['auto', 'auto', 'تلقائي']].map(([v, i, l]) => `<button data-theme-set="${v}" class="${S.theme === v ? 'on' : ''}">${ic(i)}${l}</button>`).join('')}</div>
-    <div class="seg">${[['ar', 'العربي'], ['en', 'English']].map(([v, l]) => `<button data-lang="${v}" lang="${v}" class="${(S.lang || 'ar') === v ? 'on' : ''}">${l}</button>`).join('')}</div>
-    <div class="nrow" style="border:0;padding:8px 0 0"><label class="switch"><input type="checkbox" id="sndToggle" ${S.sound === false ? '' : 'checked'}><span></span></label>
-      <div class="nlab"><b>صوت العدادات</b><small>خلّي الموبايل مش صامت</small></div><button class="tlink" id="sndTest">${ic('play')}جرّب</button></div></div>
-    <h2>الإشعارات</h2>${notifCard()}
-    <h2>بياناتك</h2>${cloudCard()}
+    <div class="seg">${[['ar', 'العربي'], ['en', 'English']].map(([v, l]) => `<button data-lang="${v}" lang="${v}" class="${(S.lang || 'ar') === v ? 'on' : ''}">${l}</button>`).join('')}</div></div>
+    <div class="card"><div class="nrow" style="border:0;padding:0"><label class="switch"><input type="checkbox" id="sndToggle" ${S.sound === false ? '' : 'checked'}><span></span></label>
+      <div class="nlab"><b>صوت العدادات</b><small>خلّي الموبايل مش صامت</small></div><button class="tlink" id="sndTest">${ic('play')}جرّب</button></div></div>`;
+}
+function mData() {
+  return `${cloudCard()}
     <div class="row2b"><button class="btn ghost" id="exp">${ic('down')}حفظ نسخة</button><label class="btn ghost">${ic('up')}استرجاع<input type="file" id="imp" accept=".json,application/json" hidden></label></div>
-    <details class="acc" style="margin-top:14px"><summary><span class="ico">${ic('rules')}</span>خيارات تانية<span class="chev">${ic('chev')}</span></summary><div class="in">
-      <div class="field"><label>أول يوم في البرنامج</label><input type="date" id="start" value="${S.start}" style="width:160px;font-size:15px"></div>
-      <div class="nrow" style="border:0"><label class="switch"><input type="checkbox" id="stToggle" ${S.stepsOn ? 'checked' : ''}><span></span></label>
-        <div class="nlab"><b>مهمة الخطوات</b><small>هدف ${kfmt(STEPS_GOAL)} خطوة في اليوم • بتكتبها بإيدك</small></div></div>
-      <button class="btn ghost danger" id="resetAll">${ic('undo')}ابدأ من الأول</button></div></details>
+    <p class="small center">كل بياناتك وصورك على الموبايل ده. النسخة بتحميها لو غيّرت الموبايل.</p>`;
+}
+function mMore() {
+  return `<div class="card">
+    <div class="field" style="margin:0"><label>أول يوم في البرنامج</label><input type="date" id="start" value="${S.start}" style="width:160px;font-size:15px"></div></div>
+    <div class="card"><div class="nrow" style="border:0;padding:0"><label class="switch"><input type="checkbox" id="stToggle" ${S.stepsOn ? 'checked' : ''}><span></span></label>
+      <div class="nlab"><b>مهمة الخطوات</b><small>هدف ${kfmt(STEPS_GOAL)} خطوة في اليوم • بتكتبها بإيدك</small></div></div></div>
+    <button class="btn ghost danger" id="resetAll">${ic('undo')}ابدأ من الأول</button>
     <p class="small center" style="margin-top:20px">صور التمارين من free-exercise-db (Unlicense)<br>التطبيق مش بديل عن الدكتور أو العلاج الطبيعي</p>`;
 }
 BIND.me = () => {
-  bindSeg('mtabs', v => { meTab = v; });
   $$('[data-split]').forEach(b => b.addEventListener('click', () => {
     if ((S.split || 'full') === b.dataset.split) return;
     S.split = b.dataset.split; const l = S.logs[today()]; if (l && !started(today())) delete l.w;
     save(); toast(S.split === 'focus' ? 'Focus Days • من التمرين الجاي' : 'Full Body • من التمرين الجاي'); render(true);
   }));
-  const gs = $('#goSettings'); if (gs) gs.addEventListener('click', () => { meTab = 'settings'; render(); });
   $$('[data-theme-set]').forEach(b => b.addEventListener('click', () => { S.theme = b.dataset.themeSet; save(); applyTheme(); render(true); }));
   const sn = $('#sndToggle'); if (sn) sn.addEventListener('change', () => { S.sound = sn.checked; save(); if (sn.checked) { unlockAudio(); sound('done'); } });
   const stt = $('#sndTest'); if (stt) stt.addEventListener('click', () => { unlockAudio(); sound('tick'); setTimeout(() => sound('tick'), 1000); setTimeout(() => sound('tick'), 2000); setTimeout(() => sound('done'), 3000); });
@@ -1900,14 +1923,14 @@ BIND.me = () => {
   const im = $('#imp'); if (im) im.addEventListener('change', importData);
 };
 function vEdit() {
-  let h = `<button class="back" data-go="me">${ic('back')}رجوع</button>${header('تعديل بياناتي')}`;
+  let h = `${backTo('me:profile', 'بياناتي')}${header('تعديل بياناتي')}`;
   PROFILE.forEach(([sec, rows]) => {
     h += `<h2>${sec}</h2><div class="card">` + rows.map(([k, l]) => `<div class="field col"><label>${l}</label><input class="wide" data-pk="${k}" value="${esc(pv(k))}"></div>`).join('') + '</div>';
   });
   return h + `<div class="stickybar"><button class="btn" id="pSave">${ic('check')}حفظ</button></div>`;
 }
 BIND.edit = () => {
-  $('#pSave').addEventListener('click', () => { $$('[data-pk]').forEach(i => { S.profile[i.dataset.pk] = i.value.trim(); }); save(); toast('اتحفظ'); go('me'); });
+  $('#pSave').addEventListener('click', () => { $$('[data-pk]').forEach(i => { S.profile[i.dataset.pk] = i.value.trim(); }); save(); toast('اتحفظ'); go('me:profile'); });
 };
 function vExi(k) {
   const e = exInfo(k), back = `<button class="back" data-go="${exiFrom}">${ic('back')}رجوع</button>`;
@@ -2009,8 +2032,8 @@ function bindCloud() {
       if (r.ok) {   // there is already a copy with this password (a new phone?)
         const { data, at } = await r.json();
         let s = null; try { s = await unseal(data, keys.k); } catch (e) { s = null; }
-        if (s && ask(`لقيت نسخة بكلمة السر دي من يوم ${nice(iso(new Date(at)))}. ترجّعها مكان بياناتك الحالية؟`)) return applyBackup(s, Object.assign(keys, { at: today() }));
-        if (!ask('هتتعمل نسخة جديدة مكان القديمة اللي على السحابة. تكمّل؟')) { on.disabled = false; return; }
+        if (s && await ask(`لقيت نسخة بكلمة السر دي من يوم ${nice(iso(new Date(at)))}. ترجّعها مكان بياناتك الحالية؟`, { yes: 'رجّعها' })) return applyBackup(s, Object.assign(keys, { at: today() }));
+        if (!(await ask('هتتعمل نسخة جديدة مكان القديمة اللي على السحابة. تكمّل؟', { yes: 'كمّل' }))) { on.disabled = false; return; }
       } else if (r.status !== 404) throw new Error('server ' + r.status);
       S.cloud = keys; save(); render(true); cloudSync(true);
     } catch (e) { toast('مفيش نت أو السيرفر مش راد'); report('cloud-on', e); on.disabled = false; }
@@ -2018,7 +2041,7 @@ function bindCloud() {
   const now = $('#cbNow'); if (now) now.addEventListener('click', () => { toast('لحظة...'); cloudSync(true); });
   const off = $('#cbOff');
   if (off) off.addEventListener('click', async () => {
-    if (!ask('توقف النسخة على السحابة؟ النسخة اللي هناك هتتمسح.')) return;
+    if (!(await ask('توقف النسخة على السحابة؟ النسخة اللي هناك هتتمسح.', { yes: 'وقّف وامسح', danger: true }))) return;
     try { await pushFetch('/backup/del', { id: S.cloud.id }); } catch (e) { /* offline: it expires by itself */ }
     S.cloud = null; save(); render(true); toast('اتوقفت');
   });
@@ -2052,7 +2075,7 @@ function resetSheet() {
     <button class="btn ghost" data-close>لأ، رجوع</button>`, (m, close) => {
     m.querySelector('#rsBackup').addEventListener('click', exportData);
     m.querySelector('#rsGo').addEventListener('click', async () => {
-      if (!ask('متأكد؟ مش هترجع غير من نسخة احتياطية.')) return;
+      if (!(await ask('متأكد؟ مش هترجع غير من نسخة احتياطية.', { yes: 'امسح كله', danger: true }))) return;
       const keep = { profile: S.profile, theme: S.theme, notif: S.notif, lang: S.lang, stepsOn: S.stepsOn, cloud: S.cloud, lastBackup: S.lastBackup };
       try { (await pall()).forEach(p => pdel(p.id)); } catch (e) { /* no photos */ }
       localStorage.setItem(KEY, JSON.stringify(Object.assign(keep, { start: m.querySelector('#rsStart').value || today() })));
@@ -2109,10 +2132,10 @@ function exportData() {   // backup = all data + the photos
 }
 function importData(e) {
   const f = e.target.files[0]; if (!f) return;
-  f.text().then(t => {
+  f.text().then(async t => {
     const s = JSON.parse(t);
     if (!s || !s.start || !s.logs) throw new Error('bad');
-    if (!ask('ده هيستبدل كل البيانات الحالية بالنسخة دي. تكمّل؟')) return;
+    if (!(await ask('ده هيستبدل كل البيانات الحالية بالنسخة دي. تكمّل؟', { yes: 'استبدل' }))) return;
     toast('اترجعت'); return applyBackup(s);
   }).catch(() => toast('الملف ده مش نسخة صح'));
 }
@@ -2197,7 +2220,7 @@ function notifCard() {
     <button class="tlink muted" id="nOff" style="width:100%;justify-content:center">${ic('x')}وقّف كل الإشعارات</button>
     <div class="small ltr" id="nStatus" style="text-align:center;font-size:11.5px"></div></div></details></div>`;
 }
-const APP_VERSION = '2026.12.02-b';
+const APP_VERSION = '2026.12.02-c';
 // send a short error report to the push server (no personal data), so problems on the phone can be found
 function report(step, e, info = '') {
   if (!self.PUSH_URL) return;
@@ -2253,7 +2276,7 @@ function bindNotif() {
       'sw=' + !!(navigator.serviceWorker && navigator.serviceWorker.controller)].join(' ')));
   }
   const on = $('#nOn'); if (on) on.addEventListener('click', enablePush);
-  const off = $('#nOff'); if (off) off.addEventListener('click', () => { if (ask('توقف كل الإشعارات؟')) disablePush(); });
+  const off = $('#nOff'); if (off) off.addEventListener('click', async () => { if (await ask('توقف كل الإشعارات؟', { yes: 'وقّف' })) disablePush(); });
   const tst = $('#nTest');
   if (tst) tst.addEventListener('click', async () => {
     const sub = await currentSub(); if (!sub) return toast('فعّل الإشعارات الأول');
@@ -2286,14 +2309,26 @@ function openFromLink(href) {
   const h = (href ? new URL(href).hash : location.hash).replace('#', '');
   if (!h) return;
   if (h === 'weight' || h === 'week') { progTab = h; go('progress', { top: true }); }
-  else if (h === 'settings') { meTab = 'settings'; go('me', { top: true }); }
+  else if (h === 'settings') go('me:data', { top: true });
   else if (h === 'neck' || h === 'break') { go('today', { top: true }); doQuest(h, today()); }
   history.replaceState(null, '', location.pathname + location.search);
 }
 window.addEventListener('hashchange', () => openFromLink());
 if ('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message', e => { if (e.data && e.data.open) openFromLink(e.data.open); });
 
-function ask(m) { return window.confirm(T(m)); }
+// confirmation dialog (the app's own, not the browser's): resolves to true (yes) or false (no)
+function ask(msg, opts = {}) {
+  return new Promise(res => {
+    const m = document.createElement('div'); m.className = 'cfm';
+    m.innerHTML = `<div class="cfm-box" role="alertdialog" aria-modal="true"><p>${msg}</p><div class="cfm-btns">
+      <button class="btn ghost" data-no>${opts.no || 'لأ'}</button><button class="btn ${opts.danger ? 'danger-fill' : ''}" data-yes>${opts.yes || 'أيوه'}</button></div></div>`;
+    document.body.appendChild(m); requestAnimationFrame(() => m.classList.add('in'));
+    const done = v => { m.classList.remove('in'); setTimeout(() => m.remove(), 180); res(v); };
+    m.querySelector('[data-yes]').addEventListener('click', () => done(true));
+    m.querySelector('[data-no]').addEventListener('click', () => done(false));
+    m.addEventListener('click', e => { if (e.target === m) done(false); });
+  });
+}
 // undo bar: a quick change can be taken back for a few seconds
 let snackT = null;
 function snack(msg, undo) {
