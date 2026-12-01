@@ -811,6 +811,43 @@ h2 { font-size:12.5px; font-weight:600; color:var(--faint); letter-spacing:.6px;
 .tsbar i { display:block; height:100%; width:0; background:var(--acc); }
 .flash { position:fixed; inset:0; z-index:40; pointer-events:none; background:var(--acc); animation:flash .7s ease-out forwards; }
 @keyframes flash { 0% { opacity:.55; } 100% { opacity:0; } }
+/* undo bar */
+.snack { position:fixed; left:50%; bottom:calc(env(safe-area-inset-bottom) + 84px); transform:translate(-50%, 20px); opacity:0; transition:transform .22s ease, opacity .22s ease; z-index:25;
+  display:flex; align-items:center; gap:14px; background:var(--text); color:var(--bg); border-radius:12px; padding:10px 10px 10px 16px; font-weight:600; font-size:15px; max-width:calc(100% - 32px); white-space:nowrap; }
+[dir=rtl] .snack { padding:10px 16px 10px 10px; }
+.snack.in { transform:translate(-50%, 0); opacity:1; }
+.snack button { display:inline-flex; align-items:center; gap:4px; border:0; border-radius:8px; background:var(--acc); color:var(--on-acc); font-weight:700; padding:7px 12px; }
+.snack button svg.i { width:16px; height:16px; }
+body.focus .snack { bottom:calc(env(safe-area-inset-bottom) + 20px); }
+.sheet { overscroll-behavior:contain; }
+
+/* gym day: the workout first */
+.gymhero { position:relative; display:flex; align-items:flex-end; justify-content:space-between; gap:12px; width:100%; min-height:150px; margin:12px 0; padding:16px; border:0; border-radius:16px; overflow:hidden; color:#fff; text-align:start;
+  background:#111 var(--bg-img) center/cover no-repeat; }
+.gymhero::before { content:""; position:absolute; inset:0; background:linear-gradient(180deg, rgba(14,15,12,.15) 0%, rgba(14,15,12,.88) 100%); }
+.gymhero > * { position:relative; }
+.gh-t small { display:block; font-size:13px; opacity:.8; } .gh-t b { display:block; font-size:24px; font-weight:700; letter-spacing:-.3px; } .gh-t span { font-size:13.5px; opacity:.85; }
+.gh-go { width:56px; height:56px; border-radius:50%; background:var(--acc); color:var(--on-acc); display:grid; place-items:center; flex:none; }
+.gh-go svg.i { width:26px; height:26px; fill:currentColor; stroke:none; }
+
+/* finished tasks fold */
+.qfold { display:flex; align-items:center; gap:8px; width:100%; border:0; background:none; color:var(--muted); font-weight:600; padding:12px 2px; border-top:1px solid var(--border); }
+.qfold svg.i:first-child { width:18px; height:18px; color:var(--acc-text); } .qfold span { flex:1; text-align:start; } .qfold svg.i:last-child { width:16px; height:16px; }
+
+/* weight chart key */
+.chartkey { display:flex; align-items:center; gap:14px; font-size:12.5px; color:var(--muted); margin-top:6px; }
+.chartkey b { margin-inline-start:auto; color:var(--text); }
+.chartkey i { display:inline-block; vertical-align:middle; margin-inline-end:5px; }
+.chartkey .kd { width:6px; height:6px; border-radius:50%; background:var(--faint); } .chartkey .kl { width:14px; height:3px; border-radius:2px; background:var(--acc-text); }
+
+/* readable labels + press feedback */
+h2 { color:var(--muted); }
+nav button { color:var(--muted); }
+.btn, .qbtn, .qmini, .act, .choice, .task, .progcard, .pchip, .boss, .promo, .gymhero, .iconbtn, .back, button.chip, .tl li, .exrow, .strow, .actedit, .addrow, .wuc button, .pills button, .foods button, .seg button, nav button, .qfold, .player { transition:transform .12s ease, background-color .15s ease; }
+.btn:active, .qbtn:active, .qmini:active, .act:active, .choice:active, .task:active, .progcard:active, .pchip:active, .boss:active, .promo:active, .gymhero:active, .iconbtn:active, .back:active, button.chip:active,
+.tl li:active, .exrow:active, .strow:active, .actedit:active, .addrow:active, .wuc button:active, .pills button:active, .foods button:active, .seg button:active, .qfold:active, .player:active { transform:scale(.97); }
+nav button:active { transform:scale(.92); }
+@media (prefers-reduced-motion: reduce) { .btn:active, .qbtn:active, .act:active, .choice:active, .task:active, .progcard:active, .pchip:active, .boss:active, .promo:active, .gymhero:active, .tl li:active, .player:active { transform:none; } }
 /* bottom nav: a flat bar */
 nav { left:0; right:0; bottom:0; }
 nav .wrap { max-width:none; border-radius:0; border:0; border-top:1px solid var(--border); background:var(--bg); backdrop-filter:none; -webkit-backdrop-filter:none; padding:6px 8px calc(env(safe-area-inset-bottom) + 6px); }
@@ -829,7 +866,7 @@ nav button.on svg.i { stroke:var(--acc-text); }
   <button data-tab="me"></button>
 </div></nav>
 <script src="config.js"></script>
-<script src="i18n.js"></script>
+<script>/* the English texts load only when English is on */ try { if ((JSON.parse(localStorage.getItem('gymApp.v1')) || {}).lang === 'en') document.write('<script src="i18n.js"><\/script>'); } catch (e) { }</script>
 <script src="data.js"></script>
 <script src="app.js"></script>
 </body>

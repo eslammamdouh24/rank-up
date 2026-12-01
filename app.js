@@ -179,10 +179,10 @@ const num = v => { const x = parseFloat(String(v == null ? '' : v).replace(',', 
 const fmt = x => (Math.round(x * 10) / 10).toString();
 const $ = s => document.querySelector(s);
 const $$ = s => document.querySelectorAll(s);
-const img = (name, n = 0) => name === 'chin_tuck' || name === 'wall_angel' ? `img/${name}_${n}.svg` : `img/${name}_${n}.jpg`;
+const img = (name, n = 0) => name === 'chin_tuck' || name === 'wall_angel' ? `img/${name}_${n}.svg` : `img/${name}_${n}.webp`;
 // a picture that switches between the start and the end position
 const media = (name, title = '', sub = '', cls = '') => name
-  ? `<div class="media flipper ${cls}"><span class="chip glass cap">البداية</span><img class="a" src="${img(name)}" alt=""><img class="b" src="${img(name, 1)}" alt="">
+  ? `<div class="media flipper ${cls}"><span class="chip glass cap">البداية</span><img class="a" decoding="async" src="${img(name)}" alt=""><img class="b" loading="lazy" decoding="async" src="${img(name, 1)}" alt="">
      ${title ? `<div class="ttl">${sub ? `<div class="s">${sub}</div>` : ''}<div class="n">${title}</div></div>` : ''}</div>`
   : `<div class="media noimg ${cls}">${ic('dumbbell')}${title ? `<div class="ttl"><div class="n">${title}</div>${sub ? `<div class="s">${sub}</div>` : ''}</div>` : ''}</div>`;
 function startFlip() {
@@ -410,7 +410,8 @@ function dayXP(d) {
   return sets * XP.set + wuSets * 5 + ['warm', 'cardio', 'cool'].filter(k => l[k]).length * XP.step + (isFull(d) ? XP.full : 0) + (isSmart(d) ? XP.smart : 0)
     + Math.min(60, Math.round(extraCardio * 2 / 3));
 }
-function stats() {
+function stats() { const m = memo(); return m.stats || (m.stats = statsRaw()); }   // computed once per change, not on every call
+function statsRaw() {
   let xp = 0, prs = 0, workouts = 0, full = 0, smart = 0;
   const best = {}, wk = {};
   Object.keys(S.logs).sort().forEach(d => {
@@ -475,7 +476,7 @@ function award() {
   }
   PROGRAMS.forEach(p => {   // finished programs + "day counted" celebrations
     const st = progState(p.id); if (!isActive(p.id)) return;
-    if (diffDays(today(), st.start) + 1 > p.days) { st.done = addDays(st.start, p.days - 1); return; }
+    if (diffDays(today(), st.start) + 1 > p.days) { st.done = addDays(st.start, p.days - 1); MEMO.key = ''; return; }   // finished: recompute
     const ds = dayStatus(p, today()), day = diffDays(today(), st.start) + 1;
     if (keptSt(ds) && st.cele !== today()) { st.cele = today(); QUEUE.push({ ico: p.icon, t: `اليوم ${day} اتحسب`, sub: p.name + ` • فاضل ${p.days - day} يوم` }); }
     if (ds === 'perfect' && st.celeP !== today() && p.quests.length > 1) { st.celeP = today(); QUEUE.push({ ico: 'bolt', t: 'يوم مثالي!', sub: p.name + ' • كل المهام' }); }
@@ -514,6 +515,13 @@ function sheet(html, onMount) {
   document.body.appendChild(m);
   requestAnimationFrame(() => m.classList.add('open'));
   const close = () => { m.classList.remove('open'); setTimeout(() => m.remove(), 220); };
+  const sh = m.querySelector('.sheet'); let y0 = null, dy = 0, t0 = 0;   // swipe down to close (like other iPhone apps)
+  sh.addEventListener('touchstart', e => { y0 = sh.scrollTop > 0 ? null : e.touches[0].clientY; dy = 0; t0 = Date.now(); }, { passive: true });
+  sh.addEventListener('touchmove', e => { if (y0 == null) return; dy = Math.max(0, e.touches[0].clientY - y0); sh.style.transition = 'none'; sh.style.transform = dy ? `translateY(${dy}px)` : ''; }, { passive: true });
+  sh.addEventListener('touchend', () => {
+    if (y0 == null) return; y0 = null; sh.style.transition = '';
+    if (dy > 110 || (dy > 40 && Date.now() - t0 < 250)) { sh.style.transform = 'translateY(110%)'; m.click(); } else sh.style.transform = '';
+  });
   m.addEventListener('click', e => { if (e.target === m) close(); });
   m.querySelectorAll('[data-close]').forEach(b => b.addEventListener('click', close));
   if (onMount) onMount(m, close);
@@ -1001,7 +1009,7 @@ function animateIn() {
 
 // ================================================================== HOME (today's quests)
 let lastDone = { d: '', ids: new Set() };
-let qDay = null, homeDay = null;   // the day the home tasks show (null = today)
+let qDay = null, homeDay = null, showDone = false;   // the day the home tasks show (null = today)
 function questRow(q, justDone) {
   const pct = q.prog != null ? Math.min(100, Math.round(q.prog * 100)) : null;
   return `<div class="qrow ${q.done ? 'done' : ''} ${justDone ? 'pop' : ''}" data-qrow="${q.id}">
@@ -1020,6 +1028,12 @@ function vToday() {
   let h = `<div class="topbar"><div><div class="brand">RANK UP</div><div class="d">${nice(t)}</div></div><button class="chip" id="weekChip">${ic('cal')}أسبوع ${w} من 12${isRepeat(t) ? ' • تكرار' : ''}</button></div>`;
   h += playerBar(s);
   if (!past && painAlert(t)) h += painCard();
+  const gt = !past && currentType(t);
+  if (gt && !realWorkout(t)) {
+    const plan = sessionPlan(t);
+    h += `<button class="gymhero" data-go="workout" style="--bg-img:url(${img(EX[plan[0].k] ? EX[plan[0].k].img : 'Leg_Press')})"><span class="gh-t"><small>${started(t) ? 'كمّل تمرين النهارده' : 'تمرين النهارده'}</small>
+      <b class="en">${LABEL[gt]}</b><span>${plan.length} تمارين • حوالي 60 دقيقة</span></span><span class="gh-go">${ic('play')}</span></button>`;
+  }
   if (weekOf(t) < 1) h += `<p class="small center" style="margin:10px 0 0">برنامج الجيم بيبدأ ${nice(S.start)}</p>`;
   if (s.workouts >= 1 && (!S.lastBackup || diffDays(t, S.lastBackup) >= 14))
     h += `<div class="note warn"><span class="ic">${ic('save')}</span><span>بقالك أسبوعين من غير نسخة احتياطية</span><button class="go" id="backupNow">احفظ</button></div>`;
@@ -1035,7 +1049,8 @@ function vToday() {
     <div class="qtt"><h3 style="margin:0">${past ? 'مهام ' + nice(d) : 'مهام النهارده'}</h3><div class="small">${nDone === qs.length ? 'خلّصت كل حاجة!' : `فاضلك ${qs.length - nDone} ${qs.length - nDone === 1 ? 'مهمة' : 'مهام'}`}</div></div>
     <div class="qnav"><button class="iconbtn" id="qPrev" ${diffDays(t, d) >= 6 ? 'disabled' : ''} aria-label="اليوم اللي قبله">${ic('back')}</button><button class="iconbtn" id="qNext" ${past ? '' : 'disabled'} aria-label="اليوم اللي بعده">${ic('chev')}</button></div></div>
     ${past ? `<div class="qpast">${ic('edit')}<span>بتسجّل ليوم فات</span><button id="qToday">رجوع للنهارده</button></div>` : ''}
-    ${qs.map(q => questRow(q, just.has(q.id))).join('')}</div>`;
+    ${qs.filter(q => !q.done || just.has(q.id)).map(q => questRow(q, just.has(q.id))).join('')}
+    ${(() => { const dn = qs.filter(q => q.done && !just.has(q.id)); return dn.length ? `<button class="qfold" id="qFold">${ic('check')}<span>خلصت ${dn.length}</span>${ic(showDone ? 'up' : 'down')}</button>${showDone ? dn.map(q => questRow(q)).join('') : ''}` : ''; })()}</div>`;
   h += bossCard(t);
   if (!past && parseD(d).getDay() === 4) h += `<button class="task" data-go="progress" data-ptab="week">${ic('msg')}<span>ابعت متابعة الأسبوع</span>${xpT(30)}</button>`;
   if (!past && !currentType(d)) h += `<button class="task" data-pick="${rotation(w)[0]}">${ic('dumbbell')}<span>عايز تتمرن جيم النهارده برضه؟</span>${ic('chev')}</button>`;
@@ -1062,7 +1077,7 @@ function chipsSheet(title, sub, vals, cur, onPick, fmtv = v => v) {
   });
 }
 function doQuest(id, d) {
-  const toggle = k => { const c = recOf('checks'); c[d] = c[d] || {}; c[d][k] = !c[d][k]; save(); render(true); }, past = d < today();
+  const toggle = k => withUndo((recOf('checks')[d] || {})[k] ? 'اتلغى' : 'اتسجّل ✓', () => { const c = recOf('checks'); c[d] = c[d] || {}; c[d][k] = !c[d][k]; }), past = d < today();
   ({
     workout: () => past ? toast('التمرين بيتسجّل في يومه') : go('workout'),
     walk: () => actSheet(d, 'walk'),
@@ -1070,7 +1085,7 @@ function doQuest(id, d) {
     break: () => { const plus = () => { const b = recOf('breaks'); b[d] = (+b[d] || 0) + 1; save(); }; if (past) { plus(); render(true); } else startRoutine('break', () => { plus(); go('today'); }, 'today'); },
     steps: () => stepsSheet(d),
     protein: () => foodSheet(d),
-    water: () => { foodRec(d).water = (+foodRec(d).water || 0) + 250; save(); toast('+250 مل مية'); render(true); },
+    water: () => withUndo('+250 مل مية', () => { foodRec(d).water = (+foodRec(d).water || 0) + 250; }),
     weigh: () => weighSheet(d),
     sleep: () => chipsSheet(past ? 'نوم ليلة ' + nice(addDays(d, -1)) : 'نمت كام ساعة امبارح؟', 'الهدف 7 ساعات أو أكتر', [4, 5, 5.5, 6, 6.5, 7, 7.5, 8, 9], recOf('sleep')[d], v => { if (v == null) delete S.sleep[d]; else S.sleep[d] = v; save(); }),
     pain: () => chipsSheet(past ? 'ألم رقبتك يوم ' + nice(d) : 'ألم رقبتك النهارده', '0 = مفيش ألم • 10 = أسوأ ألم', [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10], recOf('pain')[d], v => { if (v == null) delete S.pain[d]; else S.pain[d] = v; save(); }),
@@ -1085,6 +1100,7 @@ BIND.today = () => {
   const qp = $('#qPrev'); if (qp) qp.addEventListener('click', () => { qDay = addDays(d, -1); render(true); });
   const qn = $('#qNext'); if (qn) qn.addEventListener('click', () => { const n = addDays(d, 1); qDay = n >= today() ? null : n; render(true); });
   const qt = $('#qToday'); if (qt) qt.addEventListener('click', () => { qDay = null; render(true); });
+  const qf = $('#qFold'); if (qf) qf.addEventListener('click', () => { showDone = !showDone; render(true); });
   $$('[data-pick]').forEach(b => b.addEventListener('click', () => { getLog(d).w = b.dataset.pick; save(); go('workout'); }));
   const wc = $('#weekChip'); if (wc) wc.addEventListener('click', weekSheet);
   const bc = $('#bossCard'); if (bc) bc.addEventListener('click', bossSheet);
@@ -1132,7 +1148,7 @@ BIND.prog = id => {
   $$('[data-q]').forEach(b => b.addEventListener('click', () => doQuest(b.dataset.q, d)));
   const ps = $('#pStart'); if (ps) ps.addEventListener('click', () => { startProgram(id); burst(); toast('يلا بينا! اليوم 1 🚀'); render(); window.scrollTo(0, 0); });
   const prs = $('#pRestart'); if (prs) prs.addEventListener('click', () => { if (ask('تبدأ البرنامج من اليوم 1؟ اللوحة هتبدأ من جديد.')) { startProgram(id); toast('يلا من الأول! اليوم 1 🚀'); render(); window.scrollTo(0, 0); } });
-  const pst = $('#pStop'); if (pst) pst.addEventListener('click', () => { if (ask('توقف البرنامج؟ التقدّم اللي فات هيفضل محفوظ.')) { stopProgram(id); render(true); } });
+  const pst = $('#pStop'); if (pst) pst.addEventListener('click', () => withUndo('البرنامج اتوقف', () => stopProgram(id)));
 };
 
 // ================================================================== JOURNEY TAB (rank, title, attributes, programs, trophies)
@@ -1244,7 +1260,7 @@ function pStrength() {
     .sort((a, b) => a.last < b.last ? 1 : -1);
   return `<p class="small">أعلى وزن في كل جلسة. دوس على أي تمرين تشوف التفاصيل.</p>` + rows.map(({ k, hs, kgs }) => {
     const e = exInfo(k), first = kgs[0], best = kgs.length ? Math.max(...kgs) : null;
-    return `<button class="strow" data-go="exi:${k}">${e.img ? `<img src="${img(e.img)}" alt="">` : `<span class="th">${ic('dumbbell')}</span>`}
+    return `<button class="strow" data-go="exi:${k}">${e.img ? `<img loading="lazy" decoding="async" src="${img(e.img)}" alt="">` : `<span class="th">${ic('dumbbell')}</span>`}
       <span class="stx"><b class="ltr">${esc(e.name)}</b><small>${best != null ? `<span class="ltr">${fmt(first)} → ${fmt(best)} kg</span>` : 'وزن الجسم'} • ${hs.length} ${hs.length === 1 ? 'جلسة' : hs.length <= 10 ? 'جلسات' : 'جلسة'}</small></span>
       <span class="stc">${kgs.length >= 2 ? lineChart(kgs, 40, true) : ''}</span></button>`;
   }).join('');
@@ -1283,8 +1299,7 @@ function bindActs(d) {
   const b = $('#addAct'); if (b) b.addEventListener('click', () => actSheet(d));
   $$('[data-editact]').forEach(x => x.addEventListener('click', () => { const a = (S.acts || []).find(y => y.id === x.dataset.editact); if (a) actSheet(d, null, a); }));
   $$('[data-delact]').forEach(x => x.addEventListener('click', () => {
-    if (!ask('تمسح النشاط ده؟')) return;
-    S.acts = S.acts.filter(a => a.id !== x.dataset.delact); save(); render(true);
+    withUndo('اتمسح النشاط', () => { S.acts = S.acts.filter(a => a.id !== x.dataset.delact); });
   }));
 }
 function actSheet(d, preset, ed) {
@@ -1328,7 +1343,7 @@ function addExSheet(d) {
     <div class="field"><label>العدات</label><input id="xreps" value="10–12" style="width:120px"></div>
     <h3 style="margin-top:14px">من مكتبة التمارين</h3>
     <div class="searchbox">${ic('search')}<input id="xq" placeholder="دوّر على تمرين..."></div>
-    <div class="exlist">${lib.map(k => `<button class="exrow" data-add="${k}"><img src="${img(EX[k].img)}" alt=""><div class="n"><b>${EX[k].name}</b><span>${EX[k].ar}</span></div><span class="addic">${ic('plus')}</span></button>`).join('')}</div>
+    <div class="exlist">${lib.map(k => `<button class="exrow" data-add="${k}"><img loading="lazy" decoding="async" src="${img(EX[k].img)}" alt=""><div class="n"><b>${EX[k].name}</b><span>${EX[k].ar}</span></div><span class="addic">${ic('plus')}</span></button>`).join('')}</div>
     <h3 style="margin-top:14px">أو تمرين باسم من عندك</h3>
     <div class="field"><input class="wide" id="xname" placeholder="مثلًا: Hip Abduction Machine"><button class="btn sm" id="xcustom">${ic('plus')}أضف</button></div>`, (m, close) => {
     m.querySelectorAll('#xn button').forEach(b => b.addEventListener('click', () => {
@@ -1369,7 +1384,7 @@ function exitSheet(d) {
 function howSheet(k) {
   const e = EX[k];
   sheet(`<h3 class="sh-t ltr" style="text-align:right">${e.name}</h3><p class="small">${e.ar} • ${e.muscles}</p>
-    <div class="howrow"><img src="${img(e.img)}" alt=""><img src="${img(e.img, 1)}" alt=""></div>
+    <div class="howrow"><img loading="lazy" decoding="async" src="${img(e.img)}" alt=""><img loading="lazy" decoding="async" src="${img(e.img, 1)}" alt=""></div>
     <h3>الطريقة</h3><ol class="steps-ol">${e.steps.map(x => `<li>${nr(x)}</li>`).join('')}</ol>
     <h3 style="color:var(--bad)">تجنّب</h3><ul class="steps-ol">${e.avoid.map(x => `<li>${x}</li>`).join('')}</ul>
     ${e.neck ? `<div class="callout">${ic('shield')}<span>${e.neck}</span></div>` : ''}
@@ -1380,7 +1395,7 @@ function swapSheet(d, it) {
   if (!target) return toast('مفيش بديل للتمرين ده');
   const e = EX[target], done = (log.ex[cur] || []).some(x => x.d);
   sheet(`<h3 class="sh-t">${swapped ? 'ترجع للتمرين الأصلي؟' : 'الجهاز مشغول؟ اعمل ده بداله'}</h3>
-    <div class="altcard"><img src="${img(e.img)}" alt=""><div><b class="ltr" style="display:block;text-align:right">${e.name}</b><span class="small">${e.ar}</span>
+    <div class="altcard"><img loading="lazy" decoding="async" src="${img(e.img)}" alt=""><div><b class="ltr" style="display:block;text-align:right">${e.name}</b><span class="small">${e.ar}</span>
     <div class="small">${e.muscles}</div></div></div>
     <p class="small">نفس عدد المجموعات والعدات: ${nr(it.s)}</p>
     ${done ? '<div class="callout">' + ic('info') + '<span>سجّلت مجموعات في التمرين الحالي. لو بدّلت، المجموعات دي هتفضل محسوبة.</span></div>' : ''}
@@ -1602,10 +1617,18 @@ function weekAvg(w) {
   return vals.length ? vals.reduce((a, b) => a + b, 0) / vals.length : null;
 }
 const MEAS = [['waist', 'الوسط'], ['chest', 'الصدر'], ['hips', 'الحوض'], ['arm', 'الدراع']];
-function chart() {
-  const ds = Object.keys(S.weights).sort().slice(-30);
+function chart() {   // daily weights as dots, the 7-day average as the line (daily ups and downs are mostly water)
+  const ds = Object.keys(S.weights).sort().slice(-60);
   if (ds.length < 2) return '<p class="small center" style="margin:14px 0 2px">الجراف هيظهر بعد وزنين</p>';
-  return lineChart(ds.map(d => S.weights[d]));
+  const vs = ds.map(d => S.weights[d]);
+  const avg = ds.map(d => { const from = addDays(d, -6), win = ds.filter(x => x >= from && x <= d).map(x => S.weights[x]); return win.reduce((a, b) => a + b, 0) / win.length; });
+  const all = vs.concat(avg), mn = Math.min(...all) - .3, mx = Math.max(...all) + .3, W = 320, H = 110, span = Math.max(1, diffDays(ds[ds.length - 1], ds[0]));
+  const X = k => (diffDays(ds[k], ds[0]) / span * W).toFixed(1), Y = v => (H - (v - mn) / (mx - mn) * H).toFixed(1);
+  const line = avg.map((v, k) => (k ? 'L' : 'M') + X(k) + ' ' + Y(v)).join(' ');
+  return `<div class="chart wchart"><svg viewBox="-4 -8 ${W + 8} ${H + 16}" preserveAspectRatio="none">
+    ${vs.map((v, k) => `<circle cx="${X(k)}" cy="${Y(v)}" r="2.4" style="fill:var(--faint)"/>`).join('')}
+    <path d="${line}" fill="none" style="stroke:var(--acc-text)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke"/></svg>
+    <div class="chartkey"><span><i class="kd"></i>كل يوم</span><span><i class="kl"></i>متوسط 7 أيام</span><b class="ltr">${fmt(avg[avg.length - 1])} kg</b></div></div>`;
 }
 function vProgress() {
   let h = header('تقدّمي') + segs('ptabs', progTab, [['weight', 'الوزن'], ['strength', 'القوة'], ['body', 'الجسم'], ['photos', 'الصور'], ['week', 'الخميس']]);
@@ -1706,7 +1729,7 @@ function pWeek() {
 BIND.progress = () => {
   const d = today();
   bindSeg('ptabs', v => { progTab = v; });
-  const dm = $('#delMeas'); if (dm) dm.addEventListener('click', () => { if (ask('تمسح آخر مقاسات سجّلتها؟')) { S.meas.pop(); save(); render(true); } });
+  const dm = $('#delMeas'); if (dm) dm.addEventListener('click', () => { withUndo('اتمسحت آخر مقاسات', () => { S.meas.pop(); }); });
   const ws = $('#wSave');
   if (ws) ws.addEventListener('click', () => {
     const v = num($('#wIn').value);
@@ -1714,7 +1737,7 @@ BIND.progress = () => {
     S.weights[d] = v; save(); render(true);
   });
   $$('[data-editw]').forEach(b => b.addEventListener('click', () => weighSheet(b.dataset.editw)));
-  $$('[data-delw]').forEach(b => b.addEventListener('click', () => { if (ask('امسح الوزن ده؟')) { delete S.weights[b.dataset.delw]; save(); render(true); } }));
+  $$('[data-delw]').forEach(b => b.addEventListener('click', () => { withUndo('اتمسح الوزن', () => { delete S.weights[b.dataset.delw]; }); }));
   fillPhotos();
   bindPhotoInput('phIn', () => render(true));
   bindSlider();
@@ -1836,7 +1859,7 @@ function splitCard() {
 function mPlan() {
   let h = splitCard() + INFO.map(([icn, t, body]) => `<details class="acc"><summary><span class="ico">${ic(icn)}</span>${t}<span class="chev">${ic('chev')}</span></summary><div class="in">${nr(body)}</div></details>`).join('');
   h += `<h2>كل التمارين</h2><div class="card">${Object.keys(EX).map(k => `<button class="exrow" data-go="exi:${k}">
-    <img src="${img(EX[k].img)}" alt=""><div class="n"><b>${EX[k].name}</b><span>${EX[k].ar}</span></div><span class="muted">${ic('chev')}</span></button>`).join('')}</div>`;
+    <img loading="lazy" decoding="async" src="${img(EX[k].img)}" alt=""><div class="n"><b>${EX[k].name}</b><span>${EX[k].ar}</span></div><span class="muted">${ic('chev')}</span></button>`).join('')}</div>`;
   return h;
 }
 function mSettings() {
@@ -2017,10 +2040,11 @@ const painCard = () => `<div class="note bad"><span class="ic">${ic('shield')}</
 
 // ------------------------------------------------------------------ undo a quick task, start everything over
 function undoQuest(id, d) {
-  if (id === 'water') { foodRec(d).water = Math.max(0, (+foodRec(d).water || 0) - 250); toast('اتشالت كوباية'); }
-  else if (id === 'breaks') { const b = recOf('breaks'); b[d] = Math.max(0, (+b[d] || 0) - 1); if (!b[d]) delete b[d]; toast('اتشالت استراحة'); }
-  else if (id === 'neck') { delete recOf('neck')[d]; toast('اتلغى'); }
-  save(); render(true);
+  withUndo(id === 'water' ? 'اتشالت كوباية' : id === 'breaks' ? 'اتشالت استراحة' : 'اتلغى', () => {
+    if (id === 'water') foodRec(d).water = Math.max(0, (+foodRec(d).water || 0) - 250);
+    else if (id === 'breaks') { const b = recOf('breaks'); b[d] = Math.max(0, (+b[d] || 0) - 1); if (!b[d]) delete b[d]; }
+    else if (id === 'neck') delete recOf('neck')[d];
+  });
 }
 function resetSheet() {
   sheet(`<h3 class="sh-t">تبدأ من الأول؟</h3>
@@ -2175,7 +2199,7 @@ function notifCard() {
     <button class="tlink muted" id="nOff" style="width:100%;justify-content:center">${ic('x')}وقّف كل الإشعارات</button>
     <div class="small ltr" id="nStatus" style="text-align:center;font-size:11.5px"></div></div>`;
 }
-const APP_VERSION = '2026.12.01-d';
+const APP_VERSION = '2026.12.02-a';
 // send a short error report to the push server (no personal data), so problems on the phone can be found
 function report(step, e, info = '') {
   if (!self.PUSH_URL) return;
@@ -2206,7 +2230,7 @@ async function enablePush() {
     if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64uBytes(key) });
     S.notif = { on: true, prefs: notifPrefs() }; save();
     step = 'register';
-    if (await syncPush()) { report('enabled', null, 'ok ' + new URL(sub.endpoint).host); toast('الإشعارات اتفعّلت ✓'); }
+    if (await syncPush()) { report('enabled', null, 'ok ' + new URL(sub.endpoint).host); toast('الإشعارات اتفعّلت ✓'); refreshEndpoint(); }
     render(true);
   } catch (e) { report(step, e); toast('مشكلة في خطوة ' + step + ': ' + (e.message || e)); render(true); }
 }
@@ -2249,6 +2273,16 @@ function bindNotif() {
   $$('[data-nevery]').forEach(x => x.addEventListener('change', () => { const p = notifPrefs(); p.desk.every = +x.value; S.notif.prefs = p; save(); changed(); toast('اتحفظ'); }));
   $$('[data-nbefore]').forEach(x => x.addEventListener('change', () => { const p = notifPrefs(); p.gym.before = +x.value; S.notif.prefs = p; save(); changed(); toast('اتحفظ'); }));
 }
+// rest timer push: lock the phone during a rest and the server sends a notification at the exact end (needs notifications on)
+let pushEndpoint = null, restPushed = false;
+const refreshEndpoint = () => currentSub().then(x => { pushEndpoint = x ? x.endpoint : null; }).catch(() => {});
+function restPush(on) {
+  if (!self.PUSH_URL || !(S.notif && S.notif.on) || !pushEndpoint) return;
+  const send = (path, body) => { try { navigator.sendBeacon(self.PUSH_URL + path, new Blob([JSON.stringify(body)], { type: 'text/plain' })); } catch (e) { /* offline */ } };
+  if (on) { send('/timer', { endpoint: pushEndpoint, at: restEnd }); restPushed = true; }
+  else if (restPushed) { send('/timer/cancel', { endpoint: pushEndpoint }); restPushed = false; }
+}
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') { if (restEnd > Date.now() + 3000) restPush(true); } else restPush(false); });
 // open the right screen from a notification (./#weight, ./#week, ./#settings)
 function openFromLink(href) {
   const h = (href ? new URL(href).hash : location.hash).replace('#', '');
@@ -2262,10 +2296,26 @@ window.addEventListener('hashchange', () => openFromLink());
 if ('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message', e => { if (e.data && e.data.open) openFromLink(e.data.open); });
 
 function ask(m) { return window.confirm(T(m)); }
+// undo bar: a quick change can be taken back for a few seconds
+let snackT = null;
+function snack(msg, undo) {
+  $$('.snack').forEach(x => x.remove()); clearTimeout(snackT);
+  const el = document.createElement('div'); el.className = 'snack';
+  el.innerHTML = `<span>${msg}</span>${undo ? `<button>${ic('undo')}تراجع</button>` : ''}`;
+  document.body.appendChild(el); requestAnimationFrame(() => el.classList.add('in'));
+  if (undo) el.querySelector('button').addEventListener('click', () => { el.remove(); clearTimeout(snackT); undo(); });
+  snackT = setTimeout(() => { el.classList.remove('in'); setTimeout(() => el.remove(), 250); }, 4500);
+}
+function withUndo(msg, change) {
+  const snap = JSON.stringify(S);
+  change(); save(); render(true);
+  snack(msg, () => { S = JSON.parse(snap); saveN++; save(); render(true); });
+}
 function toast(t) { const el = document.createElement('div'); el.className = 'toast'; el.textContent = t; document.body.appendChild(el); setTimeout(() => el.remove(), 1800); }
 
 render();
 openFromLink();
 if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(() => {});
 setTimeout(syncPush, 3000);
+setTimeout(refreshEndpoint, 2000);
 setTimeout(cloudSync, 4000);   // weekly cloud backup (when it's on)   // keep the server's copy of your reminder times up to date
