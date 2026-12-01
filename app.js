@@ -868,12 +868,12 @@ function stopProgram(id) { const s = progState(id); if (s) { s.stopped = today()
 // Every week has a "boss" with 3 goals. Beat it = +150 XP and a shield that you get at the start of next week.
 // A shield saves a missed program day by itself, so your streak keeps going. You start with 1, and can hold up to 3.
 const BOSSES = [
-  { e: '🪑', name: 'حارس الكرسي', sub: 'بيحبسك قدام اللابتوب', goals: [['workouts', 3], ['neck', 5], ['walk', 90]] },
-  { e: '🍬', name: 'وحش السكر', sub: 'بيتغذى على الحاجات المسكّرة', goals: [['nosugar', 4], ['protein', 4], ['water', 4]] },
-  { e: '🛋️', name: 'تنين الكنبة', sub: 'نايم على الكنبة ومستنيك', goals: [['workouts', 3], ['walk', 120], ['weigh', 4]] },
-  { e: '📱', name: 'ملك الشاشة', sub: 'بيسرق نومك بالليل', goals: [['sleep', 4], ['noscreen', 3], ['neck', 5]] },
-  { e: '🗿', name: 'عملاق الرقبة المتيبسة', sub: 'بيشد رقبتك من ورا', goals: [['neck', 6], ['breaks', 3], ['workouts', 3]] },
-  { e: '🌫️', name: 'ظل الكسل', sub: 'بيقولك: نبدأ بكرة', goals: [['workouts', 3], ['water', 5], ['weigh', 5]] },
+  { name: 'حارس الكرسي', sub: 'بيحبسك قدام اللابتوب', goals: [['workouts', 3], ['neck', 5], ['walk', 90]] },
+  { name: 'وحش السكر', sub: 'بيتغذى على الحاجات المسكّرة', goals: [['nosugar', 4], ['protein', 4], ['water', 4]] },
+  { name: 'تنين الكنبة', sub: 'نايم على الكنبة ومستنيك', goals: [['workouts', 3], ['walk', 120], ['weigh', 4]] },
+  { name: 'ملك الشاشة', sub: 'بيسرق نومك بالليل', goals: [['sleep', 4], ['noscreen', 3], ['neck', 5]] },
+  { name: 'عملاق الرقبة المتيبسة', sub: 'بيشد رقبتك من ورا', goals: [['neck', 6], ['breaks', 3], ['workouts', 3]] },
+  { name: 'ظل الكسل', sub: 'بيقولك: نبدأ بكرة', goals: [['workouts', 3], ['water', 5], ['weigh', 5]] },
 ];
 const BGOAL = {   // [label, how much one day adds, the daily quest that helps]
   workouts: ['تمارين جيم', d => realWorkout(d) ? 1 : 0, 'move'],
@@ -1035,13 +1035,12 @@ function vToday() {
       <b class="en">${LABEL[gt]}</b><span>${plan.length} تمارين • حوالي 60 دقيقة</span></span><span class="gh-go">${ic('play')}</span></button>`;
   }
   if (weekOf(t) < 1) h += `<p class="small center" style="margin:10px 0 0">برنامج الجيم بيبدأ ${nice(S.start)}</p>`;
-  if (s.workouts >= 1 && (!S.lastBackup || diffDays(t, S.lastBackup) >= 14))
+  if (s.workouts >= 1 && !S.cloud && (!S.lastBackup || diffDays(t, S.lastBackup) >= 14))
     h += `<div class="note warn"><span class="ic">${ic('save')}</span><span>بقالك أسبوعين من غير نسخة احتياطية</span><button class="go" id="backupNow">احفظ</button></div>`;
   // active programs
   const act = activePrograms();
   if (act.length) h += `<div class="progstrip">${act.map(p => { const ps = progStats(p); return `<button class="pchip" data-go="prog:${p.id}" style="--c1:${p.c[0]};--c2:${p.c[1]}">
       <span class="pe">${ic(p.icon)}</span><span><b>${p.name}</b><small>اليوم ${ps.day} من ${p.days}${ps.streak ? ` • ${ic('flame', 'ic-s')}${ps.streak}` : ''}</small></span></button>`; }).join('')}</div>`;
-  else h += `<button class="promo" data-go="trophies">${ic('target')}<span><b>برامج اختيارية</b><small>تحدي الـ 66 يوم ورقبة حديد وغيرهم • ابدأ وقت ما تحب</small></span>${ic('chev')}</button>`;
   // quests
   h += `<div class="qcard"><div class="qhead"><div class="qring"><svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="42" class="bgc" fill="none" stroke-width="9"/>
       <circle cx="50" cy="50" r="42" class="fg" fill="none" stroke-width="9" stroke-linecap="round" stroke-dasharray="${C}" stroke-dashoffset="${C}" data-k="qring" data-off="${C * (1 - pct)}"/></svg>
@@ -1053,8 +1052,8 @@ function vToday() {
     ${(() => { const dn = qs.filter(q => q.done && !just.has(q.id)); return dn.length ? `<button class="qfold" id="qFold">${ic('check')}<span>خلصت ${dn.length}</span>${ic(showDone ? 'up' : 'down')}</button>${showDone ? dn.map(q => questRow(q)).join('') : ''}` : ''; })()}</div>`;
   h += bossCard(t);
   if (!past && parseD(d).getDay() === 4) h += `<button class="task" data-go="progress" data-ptab="week">${ic('msg')}<span>ابعت متابعة الأسبوع</span>${xpT(30)}</button>`;
-  if (!past && !currentType(d)) h += `<button class="task" data-pick="${rotation(w)[0]}">${ic('dumbbell')}<span>عايز تتمرن جيم النهارده برضه؟</span>${ic('chev')}</button>`;
   h += actsBlock(d);
+  h += `<div class="morelinks"><button class="tlink" id="addAct">${ic('plus')}سجّل نشاط</button>${!past && !currentType(d) ? `<button class="tlink" data-pick="${rotation(w)[0]}">${ic('dumbbell')}تمرين جيم إضافي</button>` : ''}</div>`;
   return h;
 }
 function weighSheet(d) {
@@ -1154,7 +1153,7 @@ BIND.prog = id => {
 // ================================================================== JOURNEY TAB (rank, title, attributes, programs, trophies)
 function vJourney() {
   const s = stats(), got = TROPHIES.filter(t => S.trophies && S.trophies[t[0]]).length, nextRank = RANKS.find(r => r[0] > s.level);
-  let h = header('الرحلة') + `<div class="hero-rank" style="--glow:${s.rank[4]}">${rankBadge(s.rank, 'big glowing')}
+  let h = header('الرحلة') + `<div class="hero-rank">${rankBadge(s.rank, 'big')}
     <div class="lv">LV <span data-k="lv" data-count="${s.level}">0</span></div><div class="ptitle2">«${playerTitle()}»</div><div class="rn">رتبة ${s.rank[1]} • ${s.rank[2]}</div>
     <div class="xpbar" style="margin-top:14px"><i data-w="${Math.round(s.into / s.need * 100)}" style="width:0"></i></div>
     <div class="xpt"><span class="ltr">${s.into} / ${s.need} XP</span>${nextRank ? ` • الرتبة ${nextRank[1]} عند مستوى ${nextRank[0]}` : ' • أعلى رتبة'}</div></div>`;
@@ -1165,12 +1164,14 @@ function vJourney() {
       <span class="pci"><b>${p.name}</b><small>${state}</small>${on ? `<span class="qbar"><i data-w="${Math.round(ps.day / p.days * 100)}" style="width:0"></i></span>` : ''}</span>
       <span class="pgo">${on ? ic('chev') : 'ابدأ'}</span></button>`;
   }).join('');
-  h += `<h2>قدراتك</h2><div class="card attrs">${attrs(s).map(([n, i, a]) => `<div class="attr"><span class="ai">${ic(i)}</span><b>${n}</b>
+  const tro = t => `<div class="trophy ${S.trophies && S.trophies[t[0]] ? 'on' : ''}"><div class="ti">${ic(TROPHY_IC[t[0]] || 'trophy')}</div><b>${t[2]}</b><span>${t[3]}</span></div>`;
+  const earned = TROPHIES.filter(t => S.trophies && S.trophies[t[0]]), locked = TROPHIES.filter(t => !(S.trophies && S.trophies[t[0]]));
+  h += `<h2>الكؤوس • ${got} من ${TROPHIES.length}</h2><div class="tgrid">${earned.concat(locked.slice(0, 3)).map(tro).join('')}</div>`;
+  if (locked.length > 3) h += `<details class="acc" style="margin-top:12px"><summary><span class="ico">${ic('trophy')}</span>باقي الكؤوس (${locked.length - 3})<span class="chev">${ic('chev')}</span></summary><div class="in"><div class="tgrid">${locked.slice(3).map(tro).join('')}</div></div></details>`;
+  h += `<details class="acc"><summary><span class="ico">${ic('chart')}</span>قدراتك<span class="chev">${ic('chev')}</span></summary><div class="in attrs">${attrs(s).map(([n, i, a]) => `<div class="attr"><span class="ai">${ic(i)}</span><b>${n}</b>
     <div class="abar"><i data-w="${Math.round(a.f * 100)}" style="width:0"></i></div><span class="alv">LV <span data-count="${a.l}">0</span></span></div>`).join('')}
-    <p class="small" style="margin:8px 0 0">بتزيد من اللي بتعمله بجد: التمرين والمشي والأكل والنوم والرقبة.</p></div>`;
-  h += `<h2>الكؤوس • ${got} من ${TROPHIES.length}</h2><div class="tgrid">` + TROPHIES.map(t => { const on = S.trophies && S.trophies[t[0]];
-    return `<div class="trophy ${on ? 'on' : ''}"><div class="ti">${ic(TROPHY_IC[t[0]] || 'trophy')}</div><b>${t[2]}</b><span>${t[3]}</span></div>`; }).join('') + '</div>';
-  h += `<details class="acc" style="margin-top:18px"><summary><span class="ico">${ic('layers')}</span>الرتب<span class="chev">${ic('chev')}</span></summary><div class="in">
+    <p class="small" style="margin:8px 0 0">بتزيد من اللي بتعمله بجد: التمرين والمشي والأكل والنوم والرقبة.</p></div></details>`;
+  h += `<details class="acc"><summary><span class="ico">${ic('layers')}</span>الرتب<span class="chev">${ic('chev')}</span></summary><div class="in">
     <div class="ranks">${RANKS.map(r => `<div>${rankBadge(r, 'sm' + (r[1] === s.rank[1] ? ' cur' : ''))}<span>${r[2]}</span><small>LV ${r[0]}</small></div>`).join('')}</div></div></details>`;
   h += `<details class="acc"><summary><span class="ico">${ic('bolt')}</span>إزاي تجمع XP<span class="chev">${ic('chev')}</span></summary><div class="in">${[['كل مجموعة', 10], ['الإحماء • المشي • الإطالات', 20], ['تمرين كامل', 100], ['رقم قياسي', 25],
     ['روتين الرقبة أو الضهر', 50], ['كل استراحة وضعية (لحد 3 في اليوم)', 10], ['مجموعة تسخين', 5], ['نوم 7 ساعات', 15], ['يوم اتحسب في برنامج', 30], ['يوم مثالي', 20], ['هزيمة زعيم الأسبوع', 150], ['يوم 7,000 خطوة', 15], ['أي نشاط: كل 3 دقايق', 2],
@@ -1291,9 +1292,9 @@ function neckCard() {
 // ------------------------------------------------------------------ activities (walk, football, swim... with minutes)
 function actsBlock(d) {
   const list = (S.acts || []).filter(a => a.d === d);
+  if (!list.length) return '';
   return `<h2>${d === today() ? 'نشاط النهارده' : 'نشاط ' + nice(d)}</h2>${list.map(a => `<div class="actrow"><button class="actedit" data-editact="${a.id}">${ic((ACTS.find(x => x[0] === a.type) || ACTS[5])[2])}
-    <b>${esc(actName(a))}</b><span class="ltr">${a.min} min</span>${ic('edit', 'muted')}</button><button class="iconbtn" data-delact="${a.id}" aria-label="مسح">${ic('x')}</button></div>`).join('')}
-    <button class="addrow" id="addAct">${ic('plus')}سجّل نشاط (مشي، كورة، سباحة...)</button>`;
+    <b>${esc(actName(a))}</b><span class="ltr">${a.min} min</span>${ic('edit', 'muted')}</button><button class="iconbtn" data-delact="${a.id}" aria-label="مسح">${ic('x')}</button></div>`).join('')}`;
 }
 function bindActs(d) {
   const b = $('#addAct'); if (b) b.addEventListener('click', () => actSheet(d));
@@ -1863,21 +1864,19 @@ function mPlan() {
   return h;
 }
 function mSettings() {
-  return `<div class="card"><div class="small" style="margin-bottom:4px">المظهر</div>
+  return `<h2 style="margin-top:4px">المظهر</h2><div class="card">
     <div class="seg">${[['dark', 'moon', 'غامق'], ['light', 'sun', 'فاتح'], ['auto', 'auto', 'تلقائي']].map(([v, i, l]) => `<button data-theme-set="${v}" class="${S.theme === v ? 'on' : ''}">${ic(i)}${l}</button>`).join('')}</div>
-    <div class="nrow" style="border:0;padding:12px 0 0"><label class="switch"><input type="checkbox" id="sndToggle" ${S.sound === false ? '' : 'checked'}><span></span></label>
-      <div class="nlab"><b>صوت العدادات</b><small>تكّات آخر 3 ثواني وصوت لما الوقت يخلص • خلّي الموبايل مش صامت</small></div><button class="tlink" id="sndTest">${ic('play')}جرّب</button></div>
-    <div class="small" style="margin:14px 0 4px">اللغة</div>
     <div class="seg">${[['ar', 'العربي'], ['en', 'English']].map(([v, l]) => `<button data-lang="${v}" lang="${v}" class="${(S.lang || 'ar') === v ? 'on' : ''}">${l}</button>`).join('')}</div>
-    <div class="field"><label>أول يوم في البرنامج</label><input type="date" id="start" value="${S.start}" style="width:160px;font-size:15px"></div></div>
+    <div class="nrow" style="border:0;padding:8px 0 0"><label class="switch"><input type="checkbox" id="sndToggle" ${S.sound === false ? '' : 'checked'}><span></span></label>
+      <div class="nlab"><b>صوت العدادات</b><small>خلّي الموبايل مش صامت</small></div><button class="tlink" id="sndTest">${ic('play')}جرّب</button></div></div>
     <h2>الإشعارات</h2>${notifCard()}
-    <h2>الخطوات</h2>${stepsCard()}
-    <h2>بياناتك</h2>
-    ${S.cloud ? '' : `<div class="note info"><span class="ic">${ic('info')}</span><span>كل بياناتك وصورك على الموبايل ده بس. فعّل النسخة على السحابة، أو احفظ نسخة كل أسبوعين في iCloud Drive.</span></div>`}
-    ${cloudCard()}
-    <button class="btn ghost" id="exp">${ic('down')}حفظ نسخة احتياطية</button>
-    <button class="btn ghost danger" id="resetAll">${ic('undo')}ابدأ من الأول</button>
-    <label class="btn ghost">${ic('up')}استرجاع نسخة (أو ملف بياناتك)<input type="file" id="imp" accept=".json,application/json" hidden></label>
+    <h2>بياناتك</h2>${cloudCard()}
+    <div class="row2b"><button class="btn ghost" id="exp">${ic('down')}حفظ نسخة</button><label class="btn ghost">${ic('up')}استرجاع<input type="file" id="imp" accept=".json,application/json" hidden></label></div>
+    <details class="acc" style="margin-top:14px"><summary><span class="ico">${ic('rules')}</span>خيارات تانية<span class="chev">${ic('chev')}</span></summary><div class="in">
+      <div class="field"><label>أول يوم في البرنامج</label><input type="date" id="start" value="${S.start}" style="width:160px;font-size:15px"></div>
+      <div class="nrow" style="border:0"><label class="switch"><input type="checkbox" id="stToggle" ${S.stepsOn ? 'checked' : ''}><span></span></label>
+        <div class="nlab"><b>مهمة الخطوات</b><small>هدف ${kfmt(STEPS_GOAL)} خطوة في اليوم • بتكتبها بإيدك</small></div></div>
+      <button class="btn ghost danger" id="resetAll">${ic('undo')}ابدأ من الأول</button></div></details>
     <p class="small center" style="margin-top:20px">صور التمارين من free-exercise-db (Unlicense)<br>التطبيق مش بديل عن الدكتور أو العلاج الطبيعي</p>`;
 }
 BIND.me = () => {
@@ -1941,8 +1940,6 @@ function stepsSheet(d) {
     const del = m.querySelector('#stDel'); if (del) del.addEventListener('click', () => { delete S.steps[d]; save(); close(); render(true); });
   });
 }
-const stepsCard = () => `<div class="card"><div class="nrow" style="border:0;padding:0"><label class="switch"><input type="checkbox" id="stToggle" ${S.stepsOn ? 'checked' : ''}><span></span></label>
-    <div class="nlab"><b>مهمة الخطوات</b><small>هدف ${kfmt(STEPS_GOAL)} خطوة في اليوم • بتكتبها بإيدك</small></div></div></div>`;
 function bindSteps() {
   const t = $('#stToggle'); if (t) t.addEventListener('change', () => { S.stepsOn = t.checked; save(); toast(t.checked ? 'هتلاقيها في مهام النهارده' : 'اتشالت من المهام'); });
 }
@@ -2190,16 +2187,17 @@ function notifCard() {
     return `<div class="note warn"><span class="ic">${ic('info')}</span><span>الإشعارات مقفولة. افتحها من إعدادات الآيفون: Settings ← Notifications ← RANK UP.</span></div>`;
   if (!on) return `<div class="card"><p class="small" style="margin-top:0">تفكير بمواعيد الجيم والمشي والوزن ورسالة الخميس، حتى لو التطبيق مقفول.</p><button class="btn" id="nOn">${ic('bolt')}فعّل الإشعارات</button><div class="small ltr" id="nStatus" style="text-align:center;font-size:11.5px"></div></div>`;
   const p = notifPrefs();
-  return `<div class="card">${NOTIF.map(([k, l, sub]) => `<div class="nrow">
+  return `<div class="card"><div class="nrow" style="border:0;padding:0 0 8px"><span class="nok">${ic('check')}</span><div class="nlab"><b>الإشعارات شغالة</b><small>${NOTIF.filter(([k]) => p[k].on).length} تنبيهات متفعّلة</small></div></div>
+    <button class="btn ghost" id="nTest">${ic('bolt')}جرّب إشعار دلوقتي</button>
+    <details class="acc flat"><summary><span class="ico">${ic('cal')}</span>المواعيد<span class="chev">${ic('chev')}</span></summary><div class="in">${NOTIF.map(([k, l, sub]) => `<div class="nrow">
       <label class="switch"><input type="checkbox" data-non="${k}" ${p[k].on ? 'checked' : ''}><span></span></label>
       <div class="nlab"><b>${l}</b><small>${sub}${k === 'gym' ? ` • قبلها <select data-nbefore="gym">${[0, 15, 30, 60].map(m => `<option value="${m}" ${+p.gym.before === m ? 'selected' : ''}>${m} د</option>`).join('')}</select>` : ''}${k === 'desk' ? ` • كل <select data-nevery="desk">${[45, 60, 90, 120].map(m => `<option value="${m}" ${+p.desk.every === m ? 'selected' : ''}>${m} د</option>`).join('')}</select>` : ''}</small></div>
       ${k === 'desk' ? '' : `<input type="time" data-ntime="${k}" value="${p[k].time}" ${p[k].on ? '' : 'disabled'}>`}</div>
       ${k === 'desk' ? `<div class="nrow nsub"><span>من</span><input type="time" data-ntime="desk" value="${p.desk.time}" ${p.desk.on ? '' : 'disabled'}><span>لحد</span><input type="time" data-nto="desk" value="${p.desk.to}" ${p.desk.on ? '' : 'disabled'}></div>` : ''}`).join('')}
-    <button class="btn ghost" id="nTest">${ic('bolt')}جرّب إشعار دلوقتي</button>
     <button class="tlink muted" id="nOff" style="width:100%;justify-content:center">${ic('x')}وقّف كل الإشعارات</button>
-    <div class="small ltr" id="nStatus" style="text-align:center;font-size:11.5px"></div></div>`;
+    <div class="small ltr" id="nStatus" style="text-align:center;font-size:11.5px"></div></div></details></div>`;
 }
-const APP_VERSION = '2026.12.02-a';
+const APP_VERSION = '2026.12.02-b';
 // send a short error report to the push server (no personal data), so problems on the phone can be found
 function report(step, e, info = '') {
   if (!self.PUSH_URL) return;
