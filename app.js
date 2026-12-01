@@ -733,7 +733,7 @@ BIND.play = key => {
   clearInterval(playInt); startFlip();
   const items = ROUTINES[key].items(), it = items[PL.i], C = 2 * Math.PI * 92;
   const tm = $('#ptm'), lb = $('#plb'), fg = $('#pfg');
-  const move = i => { PL.worked = PL.worked || {}; PL.i = i; PL.phase = 'prep'; PL.end = Date.now() + 4000; PL.total = 4; PL.half = false; PL.paused = false; PL.left = null; clearInterval(playInt); render(); };
+  const move = i => { PL.worked = PL.worked || {}; PL.lastTick = 0; PL.i = i; PL.phase = 'prep'; PL.end = Date.now() + 4000; PL.total = 4; PL.half = false; PL.paused = false; PL.left = null; clearInterval(playInt); render(); };
   const finish = () => {
     const plan = items.reduce((t, x) => t + x.secs, 0), w = (PL && PL.worked) || {}, got = items.reduce((t, x, i) => t + Math.min(x.secs, w[i] || 0), 0);
     clearInterval(playInt); PL = null;
@@ -750,12 +750,13 @@ BIND.play = key => {
     tm.textContent = PL.phase === 'prep' ? s : Math.floor(s / 60) + ':' + pad(s % 60);
     lb.textContent = PL.phase === 'prep' ? 'جهّز نفسك' : (it.sides && PL.half ? 'الناحية التانية' : 'يلا!');
     fg.setAttribute('stroke-dashoffset', String(C * (1 - ms / (PL.total * 1000))));
-    if (PL.phase === 'work' && it.sides && !PL.half && ms <= PL.total * 500) { PL.half = true; beep(); }
+    if (s <= 3 && s > 0 && s !== PL.lastTick && (PL.phase === 'work' || s <= 3)) { PL.lastTick = s; sound('tick'); }
+    if (PL.phase === 'work' && it.sides && !PL.half && ms <= PL.total * 500) { PL.half = true; sound('side'); }
     if (PL.phase === 'work') { const w = PL.worked || (PL.worked = {}); w[PL.i] = Math.max(w[PL.i] || 0, PL.total - ms / 1000); }   // seconds really done
     if (ms > 0) return;
-    if (PL.phase === 'prep') { PL.phase = 'work'; PL.total = it.secs; PL.end = Date.now() + it.secs * 1000; beep(); return; }
+    if (PL.phase === 'prep') { PL.phase = 'work'; PL.total = it.secs; PL.end = Date.now() + it.secs * 1000; PL.lastTick = 0; sound('go'); return; }
     if (PL.i + 1 >= items.length) return finish();
-    beep(); move(PL.i + 1);
+    sound('next'); move(PL.i + 1);
   };
   $('#pPause').addEventListener('click', () => {
     if (PL.paused) { PL.paused = false; PL.end = Date.now() + PL.left; } else { PL.paused = true; PL.left = Math.max(0, PL.end - Date.now()); }
@@ -1354,8 +1355,8 @@ function addExSheet(d) {
 }
 
 // ------------------------------------------------------------------ WORKOUT (one step at a time)
-let restEnd = 0, restTotal = 60, restInt = null, animInt = null;
-function stopTimers() { clearInterval(restInt); clearInterval(animInt); clearInterval(playInt); restEnd = 0; }
+let restEnd = 0, restTotal = 60, restInt = null, animInt = null, tsInt = null;
+function stopTimers() { clearInterval(restInt); clearInterval(animInt); clearInterval(playInt); clearInterval(tsInt); restEnd = 0; }
 function exitSheet(d) {
   sheet(`<h3 class="sh-t">توقف التمرين؟</h3><p class="small">اللي سجّلته محفوظ. تقدر تكمّل في أي وقت النهارده.</p>
     <button class="btn" data-close>${ic('play')}كمّل التمرين</button>
@@ -1477,6 +1478,8 @@ function vFlow(arg) {
     const picker = (id, label, val, step, mode) => `<div class="picker"><div class="l">${label}</div>
       <input id="${id}" inputmode="${mode}" value="${esc(val)}" placeholder="0">
       <div class="pm"><button data-step="${id}" data-v="-${step}" aria-label="أقل">${ic('minus')}</button><button data-step="${id}" data-v="${step}" aria-label="أكتر">${ic('plus')}</button></div></div>`;
+    if (it.time) h += `<div class="tset"><div class="tsclock"><b id="tsTm" class="ltr">${Math.floor(rDef / 60)}:${pad(rDef % 60)}</b><span id="tsLb">اضبط الثواني لو عايز، ودوس ابدأ</span></div>
+      <div class="tsbar"><i id="tsBar"></i></div><button class="btn" id="tsGo">${ic('play')}ابدأ العداد</button></div>`;
     h += `<div class="pickers ${it.bw ? 'one' : ''}">${it.bw ? '' : picker('kg', 'الوزن (كجم)', kgDef, 2.5, 'decimal')}${picker('r', it.time ? 'ثواني' : 'عدات • الهدف ' + nr(it.reps), rDef, it.time ? 5 : 1, 'numeric')}</div>
       <button class="btn ok" id="doneSet">${ic('check')}خلصت المجموعة ${xpT(10)}</button>`;
   } else {
@@ -1537,6 +1540,38 @@ BIND.flow = arg => {
     restTotal = parseInt(exInfo(it.k).rest, 10) || 60; restEnd = Date.now() + restTotal * 1000;   // rest after every set, then moves on by itself
     rerender();
   });
+  const tg = $('#tsGo');
+  if (tg) {
+    const tmEl = $('#tsTm'), lb = $('#tsLb'), bar = $('#tsBar'), rIn = $('#r');
+    let run = null, last = 0;
+    const show = x => { tmEl.textContent = Math.floor(x / 60) + ':' + pad(x % 60); };
+    rIn.addEventListener('input', () => { if (!run) show(Math.round(num(rIn.value) || 0)); });
+    $$('[data-step="r"]').forEach(b => b.addEventListener('click', () => { if (!run) show(Math.round(num(rIn.value) || 0)); }));
+    tg.addEventListener('click', () => {
+      unlockAudio();
+      if (run) {   // stopped early: keep the real seconds so you can log them
+        const got = run.phase === 'work' ? Math.round((Date.now() - run.start) / 1000) : 0;
+        clearInterval(tsInt); tsInt = null; run = null;
+        if (got) rIn.value = got; show(got || Math.round(num(rIn.value) || 0)); bar.style.width = '0';
+        lb.textContent = got ? 'وقّفت • عدّل الثواني لو حابب وسجّل' : 'اضبط الثواني لو عايز، ودوس ابدأ'; tg.innerHTML = ic('play') + 'ابدأ العداد'; tg.classList.remove('ghost'); return;
+      }
+      const target = Math.max(5, Math.round(num(rIn.value) || it.top || 30));
+      run = { phase: 'prep', end: Date.now() + 3000, target }; last = 0;
+      tg.innerHTML = ic('pause') + 'وقّف'; tg.classList.add('ghost');
+      tsInt = setInterval(() => {
+        const ms = Math.max(0, run.end - Date.now()), sec = Math.ceil(ms / 1000);
+        if (run.phase === 'prep') {
+          lb.textContent = 'جهّز نفسك'; tmEl.textContent = sec;
+          if (sec !== last && sec > 0) { last = sec; sound('tick'); }
+          if (ms <= 0) { run.phase = 'work'; run.start = Date.now(); run.end = Date.now() + target * 1000; last = 0; sound('go'); }
+          return;
+        }
+        lb.textContent = 'اثبت!'; show(sec); bar.style.width = (100 - ms / (target * 10)) + '%';
+        if (sec <= 3 && sec > 0 && sec !== last) { last = sec; sound('tick'); }
+        if (ms <= 0) { clearInterval(tsInt); tsInt = null; run = null; sound('done'); rIn.value = target; toast('خلصت الوقت ✓'); $('#doneSet').click(); }
+      }, 100);
+    });
+  }
   const un = $('#undo');
   if (un) un.addEventListener('click', () => {
     const done = sets.map((x, j) => x.d ? j : -1).filter(j => j >= 0);
@@ -1548,8 +1583,10 @@ BIND.flow = arg => {
   const tm = $('#tm'), fg = $('#ringfg');
   if (tm) {
     const C = 2 * Math.PI * 92;
+    let lastTick = 0;
     const tick = () => {
       const ms = Math.max(0, restEnd - Date.now()), s = Math.ceil(ms / 1000);
+      if (s <= 3 && s > 0 && s !== lastTick) { lastTick = s; sound('tick'); }
       tm.textContent = Math.floor(s / 60) + ':' + pad(s % 60);
       fg.setAttribute('stroke-dashoffset', String(C * (1 - ms / (restTotal * 1000))));
       if (ms <= 0) { clearInterval(restInt); beep(); afterRest(); }
@@ -1805,6 +1842,8 @@ function mPlan() {
 function mSettings() {
   return `<div class="card"><div class="small" style="margin-bottom:4px">المظهر</div>
     <div class="seg">${[['dark', 'moon', 'غامق'], ['light', 'sun', 'فاتح'], ['auto', 'auto', 'تلقائي']].map(([v, i, l]) => `<button data-theme-set="${v}" class="${S.theme === v ? 'on' : ''}">${ic(i)}${l}</button>`).join('')}</div>
+    <div class="nrow" style="border:0;padding:12px 0 0"><label class="switch"><input type="checkbox" id="sndToggle" ${S.sound === false ? '' : 'checked'}><span></span></label>
+      <div class="nlab"><b>صوت العدادات</b><small>تكّات آخر 3 ثواني وصوت لما الوقت يخلص • خلّي الموبايل مش صامت</small></div><button class="tlink" id="sndTest">${ic('play')}جرّب</button></div>
     <div class="small" style="margin:14px 0 4px">اللغة</div>
     <div class="seg">${[['ar', 'العربي'], ['en', 'English']].map(([v, l]) => `<button data-lang="${v}" lang="${v}" class="${(S.lang || 'ar') === v ? 'on' : ''}">${l}</button>`).join('')}</div>
     <div class="field"><label>أول يوم في البرنامج</label><input type="date" id="start" value="${S.start}" style="width:160px;font-size:15px"></div></div>
@@ -1827,6 +1866,8 @@ BIND.me = () => {
   }));
   const gs = $('#goSettings'); if (gs) gs.addEventListener('click', () => { meTab = 'settings'; render(); });
   $$('[data-theme-set]').forEach(b => b.addEventListener('click', () => { S.theme = b.dataset.themeSet; save(); applyTheme(); render(true); }));
+  const sn = $('#sndToggle'); if (sn) sn.addEventListener('change', () => { S.sound = sn.checked; save(); if (sn.checked) { unlockAudio(); sound('done'); } });
+  const stt = $('#sndTest'); if (stt) stt.addEventListener('click', () => { unlockAudio(); sound('tick'); setTimeout(() => sound('tick'), 1000); setTimeout(() => sound('tick'), 2000); setTimeout(() => sound('done'), 3000); });
   $$('[data-lang]').forEach(b => b.addEventListener('click', async () => { if ((S.lang || 'ar') === b.dataset.lang) return; S.lang = b.dataset.lang; save(); await syncPush(); location.reload(); }));
   const st = $('#start'); if (st) st.addEventListener('change', e => { if (e.target.value) { S.start = e.target.value; save(); toast('اتحفظ'); syncPush(); } });
   bindNotif();
@@ -2063,21 +2104,39 @@ function keepAwake(on) {
   if (!on && wake) { wake.release().catch(() => {}); wake = null; }
 }
 document.addEventListener('visibilitychange', () => { if (document.visibilityState !== 'visible') return; if (wantWake) keepAwake(true); });
-// short beep when rest ends (iPhone allows sound only after the first tap)
+// ------------------------------------------------------------------ timer sounds (iPhone allows sound only after the first tap)
+// tick = each of the last 3 seconds • go = start • side = switch sides • next = next move • done = finished (chime + flash)
 let actx = null;
-document.addEventListener('pointerdown', () => {
-  try { if (!actx) actx = new (window.AudioContext || window.webkitAudioContext)(); if (actx.state === 'suspended') actx.resume(); } catch (e) { /* no audio */ }
-}, { passive: true });
-function beep() {
-  if (navigator.vibrate) navigator.vibrate([200, 100, 200]);
-  if (!actx) return;
-  [0, 0.22].forEach(t => {
-    const o = actx.createOscillator(), g = actx.createGain(), at = actx.currentTime + t;
-    o.type = 'sine'; o.frequency.value = 880;
-    g.gain.setValueAtTime(0.0001, at); g.gain.exponentialRampToValueAtTime(0.35, at + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, at + 0.18);
-    o.connect(g).connect(actx.destination); o.start(at); o.stop(at + 0.2);
-  });
+function unlockAudio() {
+  try {
+    if (!actx) actx = new (window.AudioContext || window.webkitAudioContext)();
+    if (actx.state === 'suspended') actx.resume();
+    if (!unlockAudio.done) { const b = actx.createBuffer(1, 1, 22050), src = actx.createBufferSource(); src.buffer = b; src.connect(actx.destination); src.start(0); unlockAudio.done = true; }
+  } catch (e) { /* no audio */ }
 }
+document.addEventListener('pointerdown', unlockAudio, { passive: true });
+document.addEventListener('touchend', unlockAudio, { passive: true });
+function tone(freq, at, dur, vol, type = 'sine') {
+  const o = actx.createOscillator(), g = actx.createGain();
+  o.type = type; o.frequency.value = freq;
+  g.gain.setValueAtTime(0.0001, at); g.gain.exponentialRampToValueAtTime(vol, at + 0.012); g.gain.exponentialRampToValueAtTime(0.0001, at + dur);
+  o.connect(g).connect(actx.destination); o.start(at); o.stop(at + dur + 0.03);
+}
+function flash() { const f = document.createElement('div'); f.className = 'flash'; document.body.appendChild(f); setTimeout(() => f.remove(), 700); }
+function sound(kind) {
+  if (kind === 'done') { flash(); if (navigator.vibrate) navigator.vibrate([250, 120, 250]); }
+  if (S.sound === false || !actx) return;
+  try {
+    if (actx.state === 'suspended') actx.resume();
+    const t = actx.currentTime + 0.02;
+    if (kind === 'tick') tone(1000, t, 0.09, 0.4, 'triangle');
+    else if (kind === 'go') { tone(880, t, 0.16, 0.55); tone(1320, t + 0.15, 0.22, 0.55); }
+    else if (kind === 'side') { tone(988, t, 0.12, 0.5); tone(988, t + 0.18, 0.12, 0.5); }
+    else if (kind === 'next') { tone(784, t, 0.14, 0.5); tone(1047, t + 0.14, 0.2, 0.5); }
+    else if (kind === 'done') [[784, 0], [988, 0.13], [1319, 0.26], [784, 0.6], [988, 0.73], [1319, 0.86]].forEach(([f, d], k) => tone(f, t + d, k % 3 === 2 ? 0.4 : 0.16, 0.65));
+  } catch (e) { /* no audio */ }
+}
+const beep = () => sound('done');
 // ------------------------------------------------------------------ push notifications (sent by the RANK UP push server)
 const NOTIF = [['gym', 'الجيم', 'سبت • اتنين • أربع', '18:00', 30], ['walk', 'المشي', 'حد • تلات', '19:00', 0], ['weigh', 'الوزن', 'كل يوم', '10:30', 0],
   ['report', 'رسالة الخميس', 'كل خميس', '20:00', 0], ['backup', 'النسخة الاحتياطية', 'كل أسبوعين (جمعة)', '12:00', 0],
@@ -2116,7 +2175,7 @@ function notifCard() {
     <button class="tlink muted" id="nOff" style="width:100%;justify-content:center">${ic('x')}وقّف كل الإشعارات</button>
     <div class="small ltr" id="nStatus" style="text-align:center;font-size:11.5px"></div></div>`;
 }
-const APP_VERSION = '2026.12.01-c';
+const APP_VERSION = '2026.12.01-d';
 // send a short error report to the push server (no personal data), so problems on the phone can be found
 function report(step, e, info = '') {
   if (!self.PUSH_URL) return;

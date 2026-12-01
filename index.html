@@ -802,6 +802,15 @@ h2 { font-size:12.5px; font-weight:600; color:var(--faint); letter-spacing:.6px;
 .xp-pop svg.i { fill:var(--on-acc); stroke:var(--on-acc); }
 .toast { border-radius:10px; font-weight:600; }
 
+/* timed sets + finish flash */
+.tset { background:var(--surface-2); border-radius:14px; padding:14px; margin:4px 0 12px; }
+.tsclock { display:flex; align-items:baseline; justify-content:space-between; gap:10px; margin-bottom:10px; }
+.tsclock b { font-size:44px; font-weight:700; letter-spacing:-1.5px; line-height:1; font-variant-numeric:tabular-nums; }
+.tsclock span { color:var(--muted); font-size:13.5px; text-align:end; }
+.tsbar { height:8px; border-radius:4px; background:var(--surface-3); overflow:hidden; margin-bottom:12px; }
+.tsbar i { display:block; height:100%; width:0; background:var(--acc); }
+.flash { position:fixed; inset:0; z-index:40; pointer-events:none; background:var(--acc); animation:flash .7s ease-out forwards; }
+@keyframes flash { 0% { opacity:.55; } 100% { opacity:0; } }
 /* bottom nav: a flat bar */
 nav { left:0; right:0; bottom:0; }
 nav .wrap { max-width:none; border-radius:0; border:0; border-top:1px solid var(--border); background:var(--bg); backdrop-filter:none; -webkit-backdrop-filter:none; padding:6px 8px calc(env(safe-area-inset-bottom) + 6px); }
