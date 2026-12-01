@@ -536,10 +536,11 @@ function go(r, opt = {}) {
   $$('.sheet-bg').forEach(m => { m.classList.remove('open'); setTimeout(() => m.remove(), 220); });   // a sheet never outlives its screen
   const base = route.split(':')[0];
   route = r; stopTimers(); render();
-  if (r.split(':')[0] !== base || r.startsWith('prog') || r.startsWith('exi')) { const a = $('#app'); a.classList.remove('enter'); void a.offsetWidth; a.classList.add('enter'); clearTimeout(go.t); go.t = setTimeout(() => a.classList.remove('enter'), 900); }   // never leave content hidden
+  if (r.split(':')[0] !== base || r.startsWith('prog:') || r.startsWith('exi:')) { const a = $('#app'); a.classList.remove('enter'); void a.offsetWidth; a.classList.add('enter'); clearTimeout(go.t); go.t = setTimeout(() => a.classList.remove('enter'), 900); }   // never leave content hidden
   window.scrollTo(0, opt.top || r.startsWith('flow') ? 0 : (scrollMem[r] || 0));
 }
 function render(keepScroll) {
+  $('#app').classList.remove('enter');   // only moving to another screen animates (go adds it back after drawing)
   const y = window.scrollY;
   const [name, arg] = route.split(':');
   const tab = name === 'exi' ? (TAB_OF[exiFrom.split(':')[0]] || exiFrom.split(':')[0]) : (TAB_OF[name] || name);
@@ -2115,7 +2116,7 @@ function notifCard() {
     <button class="tlink muted" id="nOff" style="width:100%;justify-content:center">${ic('x')}وقّف كل الإشعارات</button>
     <div class="small ltr" id="nStatus" style="text-align:center;font-size:11.5px"></div></div>`;
 }
-const APP_VERSION = '2026.12.01-b';
+const APP_VERSION = '2026.12.01-c';
 // send a short error report to the push server (no personal data), so problems on the phone can be found
 function report(step, e, info = '') {
   if (!self.PUSH_URL) return;
