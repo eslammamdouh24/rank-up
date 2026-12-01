@@ -1,10 +1,10 @@
 /* RANK UP: simple offline gym tracker with a game layer. All data stays on this phone (localStorage + IndexedDB). */
 'use strict';
-const { EX, WORKOUTS, UPPER, LOWER } = DATA;
+const { EX, WORKOUTS, UPPER, LOWER, FOCUS } = DATA;
 const KEY = 'gymApp.v1';
 const DAYS = ['الحد', 'الاتنين', 'التلات', 'الأربع', 'الخميس', 'الجمعة', 'السبت'];
-const LABEL = { A: 'Workout A', B: 'Workout B', U: 'Upper Day', L: 'Lower Day' };
-const UPPER_KEYS = ['chestpress', 'row', 'machinerow', 'facepull', 'pulldown', 'vbar', 'dbbench', 'revfly', 'triceps', 'triext', 'curl', 'dbcurl'];
+const LABEL = { A: 'Workout A', B: 'Workout B', U: 'Upper Day', L: 'Lower Day', FL: 'Legs Focus', FB: 'Back & Posture Focus', FC: 'Chest & Arms Focus' };
+const UPPER_KEYS = ['chestpress', 'row', 'machinerow', 'facepull', 'pulldown', 'vbar', 'dbbench', 'revfly', 'triceps', 'triext', 'curl', 'dbcurl', 'dbrow', 'inclinedb', 'pecfly', 'hammer', 'sapull'];
 const BODYWEIGHT = ['deadbug', 'plank', 'bridge'];
 // The alternative for each exercise (tap "بديل" to swap it for today).
 const ALT = {
@@ -12,6 +12,7 @@ const ALT = {
   legcurl: 'lyingcurl', lyingcurl: 'legcurl', facepull: 'revfly', revfly: 'facepull', deadbug: 'plank', plank: 'deadbug',
   pulldown: 'vbar', vbar: 'pulldown', backext: 'bridge', bridge: 'backext', triceps: 'triext', triext: 'triceps',
   curl: 'dbcurl', dbcurl: 'curl', legext: 'legpress',
+  calfpress: 'legpress', splitsquat: 'goblet', dbrow: 'machinerow', inclinedb: 'chestpress', pecfly: 'dbbench', hammer: 'dbcurl', sapull: 'vbar',
 };
 
 // Warm-up and cool-down moves, each with a start and an end picture.
@@ -218,7 +219,7 @@ function weekOf(d) {
 const totalShiftWeeks = () => (S.shifts || []).reduce((t, s) => t + s.days, 0) / 7;
 const programEnd = () => addDays(S.start, (12 + totalShiftWeeks()) * 7 - 1);
 function progWeek(d) { return Math.min(12, Math.max(1, weekOf(d))); }
-function rotation(w) { return w <= 8 ? (w % 2 ? ['A', 'B', 'A'] : ['B', 'A', 'B']) : (w % 2 ? ['U', 'L', 'U'] : ['L', 'U', 'L']); }
+function rotation(w) { if (S.split === 'focus') return ['FL', 'FB', 'FC']; return w <= 8 ? (w % 2 ? ['A', 'B', 'A'] : ['B', 'A', 'B']) : (w % 2 ? ['U', 'L', 'U'] : ['L', 'U', 'L']); }
 function cardioFor(w) { return w <= 2 ? [15, '3–4%'] : w <= 4 ? [20, '4–5%'] : w <= 8 ? [25, '5–7%'] : [30, '6–8%']; }
 function parseSets(s) {
   const m = s.match(/^(\d+)\s*×\s*(.+)$/);
@@ -228,6 +229,7 @@ function parseSets(s) {
 function planFor(type, w) {
   let items;
   if (type === 'U' || type === 'L') items = (type === 'U' ? UPPER : LOWER).map(([k, s]) => ({ k, s }));
+  else if (FOCUS[type]) items = FOCUS[type].map(([k, s]) => ({ k, s }));
   else {
     const keys = WORKOUTS[type].slice();
     if (w >= 5) keys.push(type === 'A' ? 'triceps' : 'curl');
@@ -400,7 +402,8 @@ function dayXP(d) {
   const l = S.logs[d]; if (!l) return 0;
   const sets = Object.values(l.ex || {}).reduce((a, arr) => a + arr.filter(x => x.d).length, 0);
   const extraCardio = l.cardio && l.cardioMin ? Math.max(0, l.cardioMin - cardioFor(progWeek(d))[0]) : 0;   // walked longer than planned
-  return sets * XP.set + ['warm', 'cardio', 'cool'].filter(k => l[k]).length * XP.step + (isFull(d) ? XP.full : 0) + (isSmart(d) ? XP.smart : 0)
+  const wuSets = Object.values(l.wu || {}).reduce((a, n) => a + Math.min(2, +n || 0), 0);
+  return sets * XP.set + wuSets * 5 + ['warm', 'cardio', 'cool'].filter(k => l[k]).length * XP.step + (isFull(d) ? XP.full : 0) + (isSmart(d) ? XP.smart : 0)
     + Math.min(60, Math.round(extraCardio * 2 / 3));
 }
 function stats() {
@@ -616,8 +619,9 @@ function vWorkout() {
   h += `<button class="addrow" id="addEx">${ic('plus')}أضف تمرين</button>`;
   h += group('بعد التمرين', [steps.length - 3, steps.length - 2]);
   if (!started(d)) {
-    const other = (w <= 8 ? ['A', 'B'] : ['U', 'L']).find(x => x !== type);
-    h += `<p class="center"><button class="tlink" data-pick="${other}">${ic('swap')}بدّل لـ ${en(LABEL[other])}</button></p>`;
+    const others = (S.split === 'focus' ? ['FL', 'FB', 'FC'] : w <= 8 ? ['A', 'B'] : ['U', 'L']).filter(x => x !== type);
+    h += `<p class="center">${others.map(o => `<button class="tlink" data-pick="${o}">${ic('swap')}بدّل لـ ${en(LABEL[o])}</button>`).join('<br>')}</p>`;
+    h += `<p class="center" style="margin-top:0"><button class="tlink muted" id="toSplit">${ic('layers')}نظام الجيم: ${S.split === 'focus' ? 'Focus Days' : 'Full Body'}</button></p>`;
   }
   return h;
 }
@@ -632,6 +636,7 @@ BIND.workout = () => {
   const clw = $('#closeW'); if (clw) clw.addEventListener('click', () => { delete S.logs[d]; save(); render(true); });
   $$('[data-pick]').forEach(b => b.addEventListener('click', () => { getLog(d).w = b.dataset.pick; save(); render(true); }));
   const ae = $('#addEx'); if (ae) ae.addEventListener('click', () => addExSheet(d));
+  const ts = $('#toSplit'); if (ts) ts.addEventListener('click', () => { meTab = 'plan'; go('me', { top: true }); });
   const wc = $('#weekChip'); if (wc) wc.addEventListener('click', weekSheet);
 };
 
@@ -655,13 +660,45 @@ const BREAK = [
 ];
 const WARM_SECS = [[300], [40], [30], [45], [45], [40], [40, true], [45], [45]];
 const COOL_SECS = [[60, true], [30], [60, true], [60, true], [60, true], [45], [30], [30], [60, true]];
+const WARM_UPPER = [
+  ['Band_Pull_Apart', 'فتح الباند', 'Band Pull-Apart', '15 مرة ببطء • مفيش باند؟ افرد دراعاتك وضم لوحي الكتف لورا', 45],
+  ['External_Rotation_with_Band', 'لف الكتف لبره بالباند', 'External Rotation', '12 لكل دراع • الكوع لازق في جنبك', 60, true],
+  ['wall_angel', 'الملاك على الحيطة', 'Wall Angels', '8 مرات ببطء • من غير ألم', 45],
+];
+const WARM_LOWER = [
+  ['Bodyweight_Walking_Lunge', 'طعن من غير وزن', 'Walking Lunge', '8 لكل رجل ببطء • الركبة على خط صباع رجلك', 60],
+  ['Inchworm', 'الدودة', 'Inchworm', '5 مرات: انزل بإيديك للأرض وامشي بيهم لقدام لحد وضع البلانك وارجع', 50],
+  ['Kneeling_Hip_Flexor', 'فتح مقدمة الحوض', 'Hip Flexor Opener', 'ركبة على الأرض وادفع الحوض لقدام بهدوء • 20 ثانية لكل رجل', 40, true],
+];
+const dayKind = t => ['L', 'FL'].includes(t) ? 'lower' : ['U', 'FB', 'FC'].includes(t) ? 'upper' : 'full';
+const todayType = () => (S.logs[today()] || {}).w || currentType(today()) || rotation(progWeek(today()))[0];
+// posture routine B: upper back and shoulders (alternates with routine A, the neck routine)
+const POSTURE = [
+  ['chin_tuck', 'شد الدقن لورا', 'Chin Tucks', '10 مرات: رجّع دقنك لورا واثبت 3 ثواني', 40],
+  ['Band_Pull_Apart', 'فتح الباند', 'Band Pull-Apart', '15 مرة ببطء • مفيش باند؟ ضم لوحي الكتف لورا', 45],
+  ['External_Rotation_with_Band', 'لف الكتف لبره', 'External Rotation', '12 لكل دراع • الكوع لازق في جنبك', 60, true],
+  ['Back_Flyes_-_With_Bands', 'فتح خلفي بالباند', 'Band Reverse Fly', '12 مرة • افتح دراعاتك لورا واضغط بين لوحي الكتف', 45],
+  ['wall_angel', 'الملاك على الحيطة', 'Wall Angels', '10 مرات ببطء من غير ألم', 60],
+  ['Superman', 'سوبرمان', 'Superman', '8 مرات • اثبت 3 ثواني • عينك على الأرض', 45],
+  ['Cat_Stretch', 'القطة والجمل', 'Cat-Cow', '8 مرات ببطء', 40],
+  ['Worlds_Greatest_Stretch', 'فتح الضهر بالدوران', 'Thoracic Rotation', '5 لكل ناحية ببطء • لف صدرك ناحية السقف', 60, true],
+  ['Chest_And_Front_Of_Shoulder_Stretch', 'إطالة الصدر والكتف', 'Chest & Shoulder Stretch', '30 ثانية لكل ناحية', 60, true],
+  ['One_Arm_Against_Wall', 'إطالة الضهر العريض', 'Lat Stretch', '30 ثانية لكل ناحية', 60, true],
+];
+const NECK_XP = 50, BREAK_XP = 10;
+const neckKey = d => diffDays(d, '2000-01-01') % 2 === 0 ? 'neck' : 'posture';   // A and B take turns, day by day
 const asItems = (list, secs) => list.map((x, i) => ({ img: x[0], t: x[1], e: x[2], s: x[3], secs: secs ? secs[i][0] : x[4], sides: secs ? !!secs[i][1] : !!x[5] }));
 const ROUTINES = {
-  neck: { title: 'روتين الرقبة والوضعية', items: () => asItems(NECK) },
-  break: { title: 'استراحة وضعية', items: () => asItems(BREAK) },
-  warm: { title: 'الإحماء', items: () => asItems(WARM, WARM_SECS) },
+  neck: { title: 'روتين الرقبة', items: () => asItems(NECK), xp: NECK_XP },
+  break: { title: 'استراحة وضعية', items: () => asItems(BREAK), xp: BREAK_XP },
+  posture: { title: 'روتين الضهر والكتف', items: () => asItems(POSTURE), xp: NECK_XP },
+  warm: { title: 'الإحماء', items: () => warmItems(todayType()) },
   cool: { title: 'الإطالات', items: () => asItems(COOL, COOL_SECS) },
 };
+function warmItems(type) {
+  const k = dayKind(type), extra = k === 'lower' ? WARM_LOWER : k === 'upper' ? WARM_UPPER : [WARM_LOWER[0], WARM_UPPER[0], WARM_UPPER[1]];
+  return asItems(WARM, WARM_SECS).concat(asItems(extra));
+}
 const routineMin = key => Math.round(ROUTINES[key].items().reduce((t, x) => t + x.secs + 4, 0) / 60);
 let PL = null, playInt = null, playAfter = null, playBack = 'today';
 function startRoutine(key, after, back) { PL = null; playAfter = after || null; playBack = back || route; go('play:' + key); }
@@ -674,7 +711,7 @@ function vPlay(key) {
   return `<div class="ftop"><button class="x" id="pExit" aria-label="خروج">${ic('x')}</button>
     <div class="segs">${items.map((_, j) => `<i class="${j === PL.i ? 'cur' : j < PL.i ? 'on' : ''}"></i>`).join('')}</div>
     <span class="fcount">${PL.i + 1}/${items.length}</span></div>
-    <div class="ptitle">${R.title}</div>
+    <div class="ptitle">${R.title}${R.xp ? ` • ${xpT(R.xp)}` : ''}</div>
     ${media(it.img, '', '', 'big')}
     <div class="pname"><b>${it.t}</b> ${en(it.e)}</div>
     <p class="small center" style="margin:4px 0 0">${nr(it.s)}</p>
@@ -741,8 +778,9 @@ const QUESTS = {
     const st = S.stepsOn ? stepsOf(d) : 0;
     return { icon: 'walk', title: walkDay ? 'امشي 30 دقيقة' : 'مشي خفيف 15 دقيقة', sub: `${m} / ${need} دقيقة${S.stepsOn ? ` • أو ${kfmt(STEPS_GOAL)} خطوة` : ''}`, prog: Math.max(m / need, st / STEPS_GOAL), done: m >= need || st >= STEPS_GOAL, btn: 'سجّل', act: 'walk' };
   },
-  neck: d => { const done = !!recOf('neck')[d], past = d < today(); return { icon: 'shield', title: 'روتين الرقبة والوضعية', done, btn: past ? '' : done ? 'تاني' : 'ابدأ', act: 'neck', undo: done, sub: past && !done ? 'بيتحسب بس لما تعمله بالعداد' : `${routineMin('neck')} دقايق مع العداد • 10 حركات` }; },
-  breaks: d => { const n = +recOf('breaks')[d] || 0; return { icon: 'user', title: '3 استراحات وضعية', sub: `${n} / 3 • دقيقة واحدة من المكتب`, prog: n / 3, done: n >= 3, btn: d < today() ? '' : '+1', act: 'break', minus: n > 0 }; },
+  neck: d => { const done = !!recOf('neck')[d], past = d < today(), k = neckKey(d); return { icon: 'shield', title: 'روتين الرقبة والوضعية', done, btn: past ? '' : done ? 'تاني' : 'ابدأ', act: 'neck', undo: done,
+    sub: past && !done ? 'بيتحسب بس لما تعمله بالعداد' : `${k === 'neck' ? 'روتين A • الرقبة' : 'روتين B • الضهر والكتف'} • ${routineMin(k)} دقايق • +${NECK_XP} XP` }; },
+  breaks: d => { const n = +recOf('breaks')[d] || 0; return { icon: 'user', title: '3 استراحات وضعية', sub: `${n} / 3 • دقيقة واحدة • +${BREAK_XP} XP لكل واحدة`, prog: n / 3, done: n >= 3, btn: d < today() ? '' : '+1', act: 'break', minus: n > 0 }; },
   walkplus: d => { const t = walkTarget(d), m = actMin(d); return { icon: 'walk', title: `تحدي المشي: ${t} دقيقة`, sub: `${m} / ${t} دقيقة`, prog: m / t, done: m >= t, btn: 'سجّل', act: 'walk' }; },
   protein: d => { const f = foodOf(d), t = proteinTarget(); return { icon: 'food', title: `بروتين ${t} جم`, sub: `${f.p} / ${t} جم`, prog: f.p / t, done: f.p >= t, btn: '+', act: 'protein' }; },
   water: d => { const f = foodOf(d), t = waterTarget(); return { icon: 'drop', title: `مية ${fmt(t / 1000)} لتر`, sub: `${fmt(f.w / 1000)} / ${fmt(t / 1000)} لتر`, prog: f.w / t, done: f.w >= t, btn: '+ كوباية', act: 'water', minus: f.w > 0 }; },
@@ -916,7 +954,8 @@ function gameStats() {   // extra numbers for XP, attributes, trophies
   const coolDays = Object.values(S.logs).filter(l => l.cool).length, weighDays = Object.keys(S.weights).length;
   const waterDays = Object.keys(S.food || {}).filter(d => foodOf(d).w >= waterTarget()).length, stepDays = Object.keys(S.steps || {}).filter(d => S.steps[d] >= STEPS_GOAL).length;
   const bosses = bossWins().length, shieldsUsed = Object.keys(shields().used).length;
-  const xp = neckDays * 30 + sleepDays * 15 + breakDays * 10 + painDays * 5 + nosugarDays * 10 + noscreenDays * 10 + keptAll * 30 + perfectAll * 20 + bosses * BOSS_XP + stepDays * 15;
+  const breakXP = c('breaks').reduce((t, d) => t + Math.min(3, +S.breaks[d] || 0), 0) * BREAK_XP;
+  const xp = neckDays * NECK_XP + sleepDays * 15 + breakXP + painDays * 5 + nosugarDays * 10 + noscreenDays * 10 + keptAll * 30 + perfectAll * 20 + bosses * BOSS_XP + stepDays * 15;
   return { bosses, shieldsUsed, neckDays, sleepDays, breakDays, painDays, nosugarDays, noscreenDays, keptAll, perfectAll, prog, sets, moveMin, coolDays, weighDays, waterDays, stepDays, gxp: xp };
 }
 
@@ -1021,7 +1060,7 @@ function doQuest(id, d) {
   ({
     workout: () => past ? toast('التمرين بيتسجّل في يومه') : go('workout'),
     walk: () => actSheet(d, 'walk'),
-    neck: () => past ? (recOf('neck')[d] = 1, save(), render(true)) : startRoutine('neck', () => { recOf('neck')[d] = 1; save(); go('today'); }, 'today'),
+    neck: () => past ? (recOf('neck')[d] = 1, save(), render(true)) : startRoutine(neckKey(d), () => { recOf('neck')[d] = 1; save(); go('today'); }, 'today'),
     break: () => { const plus = () => { const b = recOf('breaks'); b[d] = (+b[d] || 0) + 1; save(); }; if (past) { plus(); render(true); } else startRoutine('break', () => { plus(); go('today'); }, 'today'); },
     steps: () => stepsSheet(d),
     protein: () => foodSheet(d),
@@ -1112,7 +1151,7 @@ function vJourney() {
   h += `<details class="acc" style="margin-top:18px"><summary><span class="ico">${ic('layers')}</span>الرتب<span class="chev">${ic('chev')}</span></summary><div class="in">
     <div class="ranks">${RANKS.map(r => `<div>${rankBadge(r, 'sm' + (r[1] === s.rank[1] ? ' cur' : ''))}<span>${r[2]}</span><small>LV ${r[0]}</small></div>`).join('')}</div></div></details>`;
   h += `<details class="acc"><summary><span class="ico">${ic('bolt')}</span>إزاي تجمع XP<span class="chev">${ic('chev')}</span></summary><div class="in">${[['كل مجموعة', 10], ['الإحماء • المشي • الإطالات', 20], ['تمرين كامل', 100], ['رقم قياسي', 25],
-    ['روتين الرقبة', 30], ['استراحة وضعية (3 في اليوم)', 10], ['نوم 7 ساعات', 15], ['يوم اتحسب في برنامج', 30], ['يوم مثالي', 20], ['هزيمة زعيم الأسبوع', 150], ['يوم 7,000 خطوة', 15], ['أي نشاط: كل 3 دقايق', 2],
+    ['روتين الرقبة أو الضهر', 50], ['كل استراحة وضعية (لحد 3 في اليوم)', 10], ['مجموعة تسخين', 5], ['نوم 7 ساعات', 15], ['يوم اتحسب في برنامج', 30], ['يوم مثالي', 20], ['هزيمة زعيم الأسبوع', 150], ['يوم 7,000 خطوة', 15], ['أي نشاط: كل 3 دقايق', 2],
     ['تسجيل الوزن', 10], ['هدف البروتين', 20], ['هدف المية', 10], ['المقاسات', 50], ['صورة تقدّم', 20], ['رسالة الأسبوع', 30]].map(([a, b]) => `<div class="xprow"><span>${a}</span><b>+${b}</b></div>`).join('')}</div></details>`;
   return h;
 }
@@ -1349,6 +1388,13 @@ function swapSheet(d, it) {
     });
   });
 }
+function wuPlan(it, steps, i, base) {
+  if (it.bw) return [];
+  const area = k => UPPER_KEYS.includes(k) ? 'u' : 'l';
+  const first = !steps.slice(0, i).some(x => x.id === 'ex' && area(x.it.k) === area(it.k));
+  const kg = p => base ? `<span class="ltr">${fmt(Math.max(2.5, Math.round(base * p / 2.5) * 2.5))} kg</span>` : (p < .6 ? 'وزن خفيف' : 'وزن متوسط');
+  return first ? [`10 عدات • ${kg(.5)}`, `5 عدات • ${kg(.7)}`] : [`8 عدات • ${kg(.5)}`];
+}
 function vFlow(arg) {
   const d = today(), i = +arg, steps = flowSteps(d), st = steps[i], w = progWeek(d);
   if (!st) return vToday();
@@ -1367,7 +1413,7 @@ function vFlow(arg) {
   const moves = (title, sub, items, mark, label) => h + `<h1>${title}</h1><p class="small">${sub}</p>${undoBar(mark)}${log[mark] ? '' : `<button class="btn" data-play="${mark}">${ic('play')}ابدأ مع العداد (خطوة بخطوة)</button>`}` +
     items.map(([im, t, e, s], j) => `<div class="item">${media(im, '', '', 'sm')}<div class="tx"><span class="num-badge">${j + 1}</span><div><b>${t}</b> ${en(e)}<div class="small">${nr(s)}</div></div></div></div>`).join('') +
     `<div class="stickybar">${log[mark] ? `<button class="btn" data-go="flow:${i + 1}">كمّل ${ic('chev')}</button>` : `<button class="btn ok" data-mark="${mark}">${ic('check')}${label}</button>`}</div>`;
-  if (st.id === 'warm') return moves('الإحماء', '10 دقايق • بعدها مجموعة خفيفة من أول تمرين بنص الوزن • ' + xpT(20), WARM, 'warm', 'خلصت الإحماء');
+  if (st.id === 'warm') return moves('الإحماء', `${routineMin('warm')} دقيقة • وقبل كل تمرين مجموعات تسخين خفيفة • ` + xpT(20), warmItems(log.w).map(x => [x.img, x.t, x.e, x.s]), 'warm', 'خلصت الإحماء');
   if (st.id === 'cardio') {
     const [cm, inc] = cardioFor(w), done = log.cardioMin || cm;
     return h + `<h1>مشي تريدميل</h1><p class="small">الهدف ${cm} دقيقة • لو مشيت أكتر تاخد XP زيادة</p>${undoBar('cardio')}${media('Walking_Treadmill')}
@@ -1407,6 +1453,9 @@ function vFlow(arg) {
     </div>`;
   if (log.neck === 'y' && UPPER_KEYS.includes(it.k)) h += `<div class="hint y">${ic('shield')}<span>رقبتك النهارده: استخدم نص وزنك العادي.</span></div>`;
   if (!doneSets.length) h += hintFor(it, d);
+  const wu = wuPlan(it, steps, i, lastKg(it.k, d)), wuDone = +((log.wu || {})[it.k] || 0);
+  if (wu.length && !doneSets.length) h += `<div class="wu"><div class="wuh">${ic('flame')}<b>سخّن الأول</b><small>مش من المجموعات • +5 XP لكل واحدة</small></div>
+    <div class="wuc">${wu.map((x, j) => `<button class="${wuDone > j ? 'on' : ''}" data-wu="${j}">${wuDone > j ? ic('check') : `<span class="n">${j + 1}</span>`}<span>${x}</span></button>`).join('')}</div></div>`;
   h += `<div class="setcard"><div class="sethead"><b>${cur >= 0 ? `مجموعة ${cur + 1} من ${it.n}` : 'خلصت كل المجموعات'}</b>
     <div class="dots">${Array.from({ length: it.n }, (_, j) => `<i class="${sets[j].d ? 'on' : j === cur ? 'cur' : ''}"></i>`).join('')}</div></div>`;
   if (restEnd > Date.now()) {
@@ -1445,6 +1494,7 @@ BIND.flow = arg => {
     if (log.neck === 'r') { toast('النهارده مشي وإطالة بس'); go('flow:' + steps.findIndex(x => x.id === 'cardio')); } else next();
   }));
   $$('[data-mark]').forEach(b => b.addEventListener('click', () => { log[b.dataset.mark] = 1; save(); next(); }));
+  $$('[data-wu]').forEach(b => b.addEventListener('click', () => { const j = +b.dataset.wu, wu = log.wu = log.wu || {}, n = +(wu[st.it.k] || 0); wu[st.it.k] = n > j ? j : j + 1; save(); render(true); }));
   $$('[data-play]').forEach(b => b.addEventListener('click', () => { const k = b.dataset.play; startRoutine(k, () => { log[k] = 1; save(); go('flow:' + (i + 1)); }, 'flow:' + i); }));
   $$('[data-unmark]').forEach(b => b.addEventListener('click', () => { log[b.dataset.unmark] = 0; if (b.dataset.unmark === 'cardio') delete log.cardioMin; save(); toast('اتلغى'); render(true); }));
   const us = $('#unskip'); if (us) us.addEventListener('click', () => { delete log.skip[st.it.k]; save(); render(true); });
@@ -1730,8 +1780,19 @@ function mProfile() {
   });
   return h;
 }
+const SPLITS = [
+  ['full', 'Full Body', 'الجسم كله في كل تمرين', 'أسابيع 1–8: تمرين A وB بالتبادل، وبعدين Upper/Lower. كل عضلة 3 مرات في الأسبوع بمجموعات أقل.'],
+  ['focus', 'Focus Days', 'كل يوم عضلة في الصورة', 'السبت رجل ومؤخرة • الاتنين ضهر ووضعية • الأربع صدر ودراع. وكل يوم فيه شوية من الباقي، فكل عضلة بتشتغل مرتين في الأسبوع.'],
+];
+function splitCard() {
+  const cur = S.split === 'focus' ? 'focus' : 'full';
+  return `<h2 style="margin-top:4px">نظام الجيم</h2>${SPLITS.map(([v, e, t, sub]) => `<button class="choice ${cur === v ? 'sel' : ''}" data-split="${v}">
+      <span class="dot" style="background:${cur === v ? 'var(--ok)' : 'var(--surface-3)'}">${cur === v ? ic('check') : ''}</span>
+      <span><b>${t}</b> ${en(e)}<small>${sub}</small></span></button>`).join('')}
+    <div class="callout">${ic('info')}<span>الاتنين مبنيين على نفس العلم: اللي بيفرق فعلًا هو إن كل عضلة تاخد مجموعات كفاية في الأسبوع وتشتغل مرتين. تقسيمة «عضلة واحدة في اليوم» بـ 3 أيام بس مش مناسبة: كل عضلة هتشتغل مرة واحدة في الأسبوع، ولو فوّت يوم هتفضل أسبوعين من غيرها.<br><small>المصادر: Schoenfeld وزمايله 2016 • مراجعات 2018–2019 عن عدد مرات التمرين</small></span></div>`;
+}
 function mPlan() {
-  let h = INFO.map(([icn, t, body]) => `<details class="acc"><summary><span class="ico">${ic(icn)}</span>${t}<span class="chev">${ic('chev')}</span></summary><div class="in">${nr(body)}</div></details>`).join('');
+  let h = splitCard() + INFO.map(([icn, t, body]) => `<details class="acc"><summary><span class="ico">${ic(icn)}</span>${t}<span class="chev">${ic('chev')}</span></summary><div class="in">${nr(body)}</div></details>`).join('');
   h += `<h2>كل التمارين</h2><div class="card">${Object.keys(EX).map(k => `<button class="exrow" data-go="exi:${k}">
     <img src="${img(EX[k].img)}" alt=""><div class="n"><b>${EX[k].name}</b><span>${EX[k].ar}</span></div><span class="muted">${ic('chev')}</span></button>`).join('')}</div>`;
   return h;
@@ -1754,6 +1815,11 @@ function mSettings() {
 }
 BIND.me = () => {
   bindSeg('mtabs', v => { meTab = v; });
+  $$('[data-split]').forEach(b => b.addEventListener('click', () => {
+    if ((S.split || 'full') === b.dataset.split) return;
+    S.split = b.dataset.split; const l = S.logs[today()]; if (l && !started(today())) delete l.w;
+    save(); toast(S.split === 'focus' ? 'Focus Days • من التمرين الجاي' : 'Full Body • من التمرين الجاي'); render(true);
+  }));
   const gs = $('#goSettings'); if (gs) gs.addEventListener('click', () => { meTab = 'settings'; render(); });
   $$('[data-theme-set]').forEach(b => b.addEventListener('click', () => { S.theme = b.dataset.themeSet; save(); applyTheme(); render(true); }));
   $$('[data-lang]').forEach(b => b.addEventListener('click', async () => { if ((S.lang || 'ar') === b.dataset.lang) return; S.lang = b.dataset.lang; save(); await syncPush(); location.reload(); }));
@@ -2045,7 +2111,7 @@ function notifCard() {
     <button class="tlink muted" id="nOff" style="width:100%;justify-content:center">${ic('x')}وقّف كل الإشعارات</button>
     <div class="small ltr" id="nStatus" style="text-align:center;font-size:11.5px"></div></div>`;
 }
-const APP_VERSION = '2026.11.30-c';
+const APP_VERSION = '2026.12.01-a';
 // send a short error report to the push server (no personal data), so problems on the phone can be found
 function report(step, e, info = '') {
   if (!self.PUSH_URL) return;

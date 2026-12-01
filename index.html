@@ -74,6 +74,15 @@ h3 { font-size:16px; margin:0 0 6px; }
 .list-plain .r.col .v { max-width:none; font-weight:600; line-height:1.6; }
 .goalcard .gl { display:flex; justify-content:space-between; gap:10px; font-size:13px; color:var(--muted); margin-bottom:8px; }
 .goalcard .gl b { color:var(--text); }
+.choice.sel { border-color:var(--ok); box-shadow:0 0 0 1px var(--ok) inset, var(--shadow); }
+.choice small { display:block; color:var(--muted); font-size:13px; font-weight:500; margin-top:2px; }
+.wu { background:var(--surface); border:1px solid var(--border); border-radius:20px; padding:12px; margin:10px 0; }
+.wuh { display:flex; align-items:center; gap:8px; margin-bottom:8px; } .wuh svg.i { color:#ff7a2f; width:18px; height:18px; } .wuh small { margin-inline-start:auto; color:var(--muted); font-size:12px; }
+.wuc { display:flex; gap:8px; flex-wrap:wrap; }
+.wuc button { flex:1; min-width:120px; display:flex; align-items:center; gap:8px; border:1px solid var(--border); background:var(--surface-2); color:var(--text); border-radius:14px; padding:10px 12px; font:inherit; font-weight:700; font-size:14px; min-height:44px; }
+.wuc button .n { width:22px; height:22px; border-radius:50%; background:var(--surface-3); display:grid; place-items:center; font-size:12px; flex:none; }
+.wuc button.on { background:var(--ok-soft); border-color:var(--ok); color:var(--ok); }
+.wuc button.on svg.i { width:18px; height:18px; }
 input.pw { width:100%; height:48px; border:0; border-radius:14px; background:var(--surface-2); color:var(--text); font:inherit; font-size:16px; padding:0 14px; margin-bottom:10px; direction:ltr; text-align:left; }
 .note .go { margin-inline-start:auto; background:none; border:0; color:var(--a2); font-weight:800; padding:4px; }
 
