@@ -55,6 +55,10 @@ const actName = a => a.type === 'other' ? (a.name || 'نشاط') : (ACTS.find(x 
 // ------------------------------------------------------------------ icons (inline SVG)
 const P = {
   dumbbell: '<path d="M6.5 6.5v11M3.5 9v6M17.5 6.5v11M20.5 9v6M6.5 12h11"/>',
+  nToday: '<g class="nd-l"><path d="M6.5 6.5v11M3.5 9v6"/></g><path class="nd-b" d="M6.5 12h11"/><g class="nd-r"><path d="M17.5 6.5v11M20.5 9v6"/></g>',
+  nProg: '<path d="M4 20h16"/><path class="nb1" d="M7 16v-4"/><path class="nb2" d="M12 16V7"/><path class="nb3" d="M17 16v-6"/>',
+  nJour: '<circle class="nr1" cx="12" cy="12" r="9"/><circle class="nr2" cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.2" fill="currentColor"/>',
+  nMe: '<circle class="nh" cx="12" cy="8" r="4"/><path class="nbody" d="M4 21a8 8 0 0 1 16 0"/>',
   chart: '<path d="M4 20h16"/><path d="M7 16v-4M12 16V7M17 16v-6"/>',
   trophy: '<path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3"/>',
   user: '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
@@ -653,7 +657,7 @@ function sheet(html, onMount) {
 }
 
 // ------------------------------------------------------------------ routing (each screen remembers where you scrolled)
-const NAV = { today: ['dumbbell', 'النهارده'], progress: ['chart', 'تقدّمي'], trophies: ['target', 'الرحلة'], me: ['user', 'أنا'] };
+const NAV = { today: ['nToday', 'النهارده'], progress: ['nProg', 'تقدّمي'], trophies: ['nJour', 'الرحلة'], me: ['nMe', 'أنا'] };
 const TAB_OF = { flow: 'today', workout: 'today', play: 'today', prog: 'trophies', meas: 'progress', log: 'progress', edit: 'me' };
 let exiFrom = 'me';
 let route = 'today';
@@ -662,9 +666,10 @@ const scrollMem = {};
 const SC = () => document.getElementById('sc') || document.scrollingElement;
 function scrollTop(y) { SC().scrollTop = y; }
 $('nav .wrap').insertAdjacentHTML('afterbegin', '<i class="ind" aria-hidden="true"></i>');
+document.body.insertAdjacentHTML('afterbegin', '<div class="sky" aria-hidden="true"><svg viewBox="0 0 100 100" preserveAspectRatio="none"><path d="M70 0 L62 18 L71 22 L58 44 L66 47 L52 72 M62 18 L48 30 M58 44 L74 58"/></svg></div>');
 $$('nav button').forEach(b => {
-  const [i, l] = NAV[b.dataset.tab]; b.innerHTML = ic(i) + l;
-  b.addEventListener('click', () => go(b.dataset.tab, { top: route === b.dataset.tab }));   // tap the open tab again = back to top
+  const [i, l] = NAV[b.dataset.tab]; b.innerHTML = ic(i) + l + (b.dataset.tab === 'today' ? '<b class="nbadge" hidden></b>' : '');
+  b.addEventListener('click', () => { navFx(b); go(b.dataset.tab, { top: route === b.dataset.tab }); });   // tap the open tab again = back to top
 });
 const RM = matchMedia('(prefers-reduced-motion: reduce)');
 // how deep a screen sits: tabs 0, their pages 1, details 2, the workout player 3 (decides which way the screen slides)
@@ -704,13 +709,29 @@ function enterAnim(kind) {
     { duration: kind === 'fade' ? 260 : 520, delay: k * 45, easing: 'cubic-bezier(.22,1.2,.36,1)', fill: 'backwards' }));
 }
 // the bottom bar's moving highlight
+function navFx(b) {   // a small spark burst from the tapped tab icon
+  const r = b.querySelector('svg').getBoundingClientRect(); sparkle(r.left + r.width / 2, r.top + r.height / 2, 8); buzz(6);
+}
+function navBadge() {   // quests left today on the Today tab; a gold ! when the chest is ready
+  const nb = $('nav .nbadge'); if (!nb) return;
+  try {
+    const left = todaysQuests(today()).filter(q => !q.done).length, chest = !left && !(S.chests || {})[today()];
+    nb.hidden = !left && !chest; nb.textContent = chest ? '!' : left; nb.classList.toggle('gold', chest);
+  } catch (e) { nb.hidden = true; }
+}
 function moveInd() {
   const ind = $('nav .ind'), on = $('nav button.on');
   if (!ind) return;
   if (!on || !on.offsetWidth) { ind.style.opacity = 0; moveInd.hid = true; return; }
   const x = on.offsetLeft + on.offsetWidth / 2 - ind.offsetWidth / 2;
-  if (moveInd.hid !== false) { ind.style.transition = 'none'; ind.style.transform = `translateX(${x}px)`; void ind.offsetWidth; ind.style.transition = ''; moveInd.hid = false; }
-  else ind.style.transform = `translateX(${x}px)`;
+  if (moveInd.hid !== false) { ind.style.transition = 'none'; ind.style.transform = `translateX(${x}px)`; void ind.offsetWidth; ind.style.transition = 'opacity .15s'; moveInd.hid = false; }
+  else {   // the pill dashes to the new tab: it stretches mid-way, then snaps
+    const from = moveInd.x;
+    if (from != null && Math.abs(from - x) > 2 && !RM.matches && ind.animate)
+      ind.animate([{ transform: `translateX(${from}px) scaleX(1)` }, { transform: `translateX(${(from + x) / 2}px) scaleX(1.8)`, offset: .42 }, { transform: `translateX(${x}px) scaleX(.92)`, offset: .8 }, { transform: `translateX(${x}px) scaleX(1)` }], { duration: 440, easing: 'cubic-bezier(.3,.7,.2,1)' });
+    ind.style.transform = `translateX(${x}px)`;
+  }
+  moveInd.x = x;
   ind.style.opacity = 1;
 }
 addEventListener('resize', () => { moveInd.hid = true; moveInd(); placePills(); });
@@ -784,6 +805,8 @@ function render(keepScroll) {
   const [name, arg] = route.split(':');
   const tab = name === 'exi' ? (TAB_OF[exiFrom.split(':')[0]] || exiFrom.split(':')[0]) : (TAB_OF[name] || name);
   $$('nav button').forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
+  if (render.tab !== tab) { const nb = $(`nav button[data-tab="${tab}"]`); if (nb && render.tab) { nb.classList.remove('pop'); void nb.offsetWidth; nb.classList.add('pop'); setTimeout(() => nb.classList.remove('pop'), 900); } render.tab = tab; }
+  navBadge();
   document.body.classList.toggle('focus', name === 'flow' || name === 'play');
   moveInd();
   keepAwake(name === 'flow' || name === 'play');
@@ -1270,7 +1293,7 @@ let lastDone = { d: '', ids: new Set() };
 let qDay = null, homeDay = null, showDone = false;   // the day the home tasks show (null = today)
 function questRow(q, justDone) {
   const pct = q.prog != null ? Math.min(100, Math.round(q.prog * 100)) : null;
-  return `<div class="qrow ${q.done ? 'done' : ''} ${justDone ? 'pop' : ''}" data-qrow="${q.id}">
+  return `<div class="qrow ${q.done ? 'done' : ''} ${justDone ? 'pop' : ''}" data-qrow="${q.id}">${justDone ? '<i class="qclear">CLEAR</i>' : ''}
     <span class="qic">${q.done ? ic('check') : ic(q.icon)}</span>
     <div class="qmain"><b>${q.title}</b><small>${nr(q.sub)}</small>${pct != null && !q.done ? `<div class="qbar"><i data-k="q-${q.id}" data-w="${pct}" style="width:0"></i></div>` : ''}</div>
     ${q.minus || q.undo ? `<button class="qmini" data-qminus="${q.id}" aria-label="${q.undo ? 'تراجع' : 'أقل'}">${ic(q.undo ? 'undo' : 'minus')}</button>` : ''}
@@ -1286,11 +1309,11 @@ function vToday() {
   const shb = shields().bal;
   const power = s.level * 100 + attrs(s).reduce((a, x) => a + x[2].l, 0) * 25;
   let h = `<div class="stage" style="--rc:${s.rank[3]}">
-    <button class="st-crest st-hero" data-go="trophies" aria-label="الرحلة">${BOLT1}${heroArt(rankIx(s.rank), s.rank[3])}${[0, 1, 2, 3, 4, 5].map(k => `<i class="st-mote" style="--k:${k}"></i>`).join('')}<span class="st-badge">${rankBadge(s.rank, 'xs')}</span></button>
+    <button class="st-crest st-hero" id="heroTap" aria-label="الرحلة">${BOLT1}${heroArt(rankIx(s.rank), s.rank[3])}${[0, 1, 2, 3, 4, 5].map(k => `<i class="st-mote" style="--k:${k}"></i>`).join('')}<span class="st-badge">${rankBadge(s.rank, 'xs')}</span></button>
     <div class="st-info"><span class="st-title">${playerTitle()}</span>
       <b class="st-lv ltr"><small>LV</small>${s.level}</b>
       <span class="st-cp">${ic('bolt')}${L2('القوة', 'Power')} <b class="ltr" data-k="cp" data-count="${power}">${power}</b></span>
-      <span class="st-pills"><span class="hud-pill fire" title="ستريك">${ic('flame')}<b data-k="hst" data-count="${s.streak}">${s.streak}</b></span><span class="hud-pill shd" title="دروع">${ic('shield')}<b>${shb}</b></span></span></div>
+      <span class="st-pills"><span class="hud-pill fire f${s.streak >= 4 ? 3 : s.streak >= 2 ? 2 : s.streak >= 1 ? 1 : 0}" title="ستريك">${ic('flame')}<b data-k="hst" data-count="${s.streak}">${s.streak}</b></span><span class="hud-pill shd" title="دروع">${ic('shield')}<b>${shb}</b></span></span></div>
     <div class="st-xp"><span class="hxp"><i data-k="hxp" data-w="${Math.round(s.into / s.need * 100)}" style="width:0"></i></span>
       <span class="pc-xp"><span class="ltr">${s.into} / ${s.need} XP</span><span>${L2('للمستوى', 'to LV')} <span class="ltr">${s.level + 1}</span></span></span></div></div>`;
   if (!past && painAlert(t)) h += painCard();
@@ -1401,6 +1424,22 @@ BIND.today = () => {
   $$('[data-pick]').forEach(b => b.addEventListener('click', () => { getLog(d).w = b.dataset.pick; save(); go('workout'); }));
   const bc = $('#bossCard'); if (bc) bc.addEventListener('click', bossSheet);
   const bk = $('#backupNow'); if (bk) bk.addEventListener('click', exportData);
+  const ht = $('#heroTap'); if (ht) ht.addEventListener('click', () => {
+    if (RM.matches) return go('trophies');
+    if (ht.classList.contains('power')) return;
+    ht.classList.add('power'); const st = ht.closest('.stage'); if (st) st.classList.add('shake');
+    const r = ht.getBoundingClientRect(); sparkle(r.left + r.width / 2, r.top + r.height * .42, 18); sound('coin'); buzz([20, 30, 50]);
+    setTimeout(() => go('trophies'), 560);
+  });
+  // the boss took damage since you last looked: the card gets hit
+  const bb = $('.bossban'); if (bb) {
+    const w = calWeek(today()), b = bossOf(w); S.bossHp = S.bossHp || {}; const prev = S.bossHp[w];
+    if (prev != null && b.hp < prev && !RM.matches) {
+      ANIM.bosshp = prev;
+      setTimeout(() => { bb.classList.add('hit'); bb.insertAdjacentHTML('beforeend', `<b class="bb-dmg ltr">-${prev - b.hp}%</b>`); sound('slam'); buzz([30, 20, 60]); }, 650);
+    }
+    if (prev !== b.hp) { S.bossHp[w] = b.hp; save(); }
+  }
   const cb = $('#chestBtn'); if (cb) cb.addEventListener('click', () => {
     if (cb.classList.contains('ready')) openChest(); else if (!cb.classList.contains('open')) { buzz(); toast(L2('خلّص كل المهام الأول', 'Clear all quests first')); }
   });
@@ -2698,7 +2737,7 @@ function notifCard() {
     <button class="tlink muted" id="nOff" style="width:100%;justify-content:center">${ic('x')}وقّف كل الإشعارات</button>
     <div class="small ltr" id="nStatus" style="text-align:center;font-size:11.5px"></div></div></details></div>`;
 }
-const APP_VERSION = '2026.12.02-t';
+const APP_VERSION = '2026.12.03-a';
 // send a short error report to the push server (no personal data), so problems on the phone can be found
 function report(step, e, info = '') {
   if (!self.PUSH_URL) return;

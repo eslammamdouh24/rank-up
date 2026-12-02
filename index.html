@@ -1716,12 +1716,92 @@ h1, .phero h1 { line-height:1.7; }
 .hc-info > span { flex-wrap:wrap; row-gap:2px; }
 .hc-info b { white-space:normal; overflow:visible; text-overflow:clip; overflow-wrap:anywhere; text-align:end; margin-inline-start:auto; }
 .rkban b, .rkban b.ltr { white-space:normal; overflow:visible; text-overflow:clip; }
-.act small, .act small.ltr { display:block; -webkit-line-clamp:unset; overflow:visible; white-space:normal; line-height:1.45; }
+.act small, .act small.ltr { display:block; -webkit-line-clamp:unset; overflow:visible; white-space:normal; line-height:1.7; }
 .ch-t b, .ch-t small { line-height:1.45; }
 body { line-height:1.62; }
 .lvl, .lock, .lastkg, .xrchip { line-height:1.4; padding-top:3px; padding-bottom:3px; }
 .lg-top .lvl { padding-top:2px; padding-bottom:2px; }
 .qnm, .nm, .qmain b { line-height:1.7; }
+/* ---------- bottom bar: an energy pill and icons that move ---------- */
+nav .ind { overflow:hidden; background:var(--btn); transform-origin:50% 50%; box-shadow:0 0 18px -2px rgba(47,139,255,.8), inset 0 1px 0 rgba(255,255,255,.35); }
+nav .ind::after { content:""; position:absolute; inset:0; background:linear-gradient(105deg, transparent 30%, rgba(255,255,255,.5) 50%, transparent 70%); transform:translateX(-120%); animation:shine 3.4s ease-in-out infinite 1s; }
+nav button.on svg.i { filter:drop-shadow(0 0 5px rgba(255,255,255,.55)); }
+nav button svg.i g, nav button svg.i path, nav button svg.i circle { transform-box:fill-box; }
+/* Today: the dumbbell gets lifted */
+nav button.pop .nd-l { animation:nLift .6s cubic-bezier(.3,1.4,.5,1); }
+nav button.pop .nd-b { animation:nLift .6s cubic-bezier(.3,1.4,.5,1) .04s; }
+nav button.pop .nd-r { animation:nLift .6s cubic-bezier(.3,1.4,.5,1) .08s; }
+@keyframes nLift { 0% { transform:none; } 40% { transform:translateY(-5px); } 70% { transform:translateY(1px); } 100% { transform:none; } }
+/* Progress: the bars grow */
+nav button .nb1, nav button .nb2, nav button .nb3 { transform-origin:50% 100%; }
+nav button.pop .nb1 { animation:nGrow .55s cubic-bezier(.3,1.6,.5,1); }
+nav button.pop .nb2 { animation:nGrow .55s cubic-bezier(.3,1.6,.5,1) .09s both; }
+nav button.pop .nb3 { animation:nGrow .55s cubic-bezier(.3,1.6,.5,1) .18s both; }
+@keyframes nGrow { 0% { transform:scaleY(0); } 100% { transform:none; } }
+/* Journey: the outer ring becomes a turning rune */
+nav button .nr1, nav button .nr2 { transform-origin:50% 50%; }
+nav button.on .nr1 { stroke-dasharray:3.3 2.3; animation:spin 9s linear infinite; }
+nav button.pop .nr2 { animation:nPulse .6s cubic-bezier(.3,1.5,.5,1); }
+@keyframes nPulse { 0% { transform:scale(.4); } 60% { transform:scale(1.25); } 100% { transform:none; } }
+/* Me: a nod */
+nav button .nh { transform-origin:50% 100%; }
+nav button.pop .nh { animation:nNod .6s cubic-bezier(.3,1.5,.5,1); }
+nav button.pop .nbody { animation:nGrow .5s cubic-bezier(.3,1.5,.5,1); transform-origin:50% 100%; }
+@keyframes nNod { 0% { transform:translateY(3px) scale(.7); } 60% { transform:translateY(-2px) scale(1.08); } 100% { transform:none; } }
+/* quests left on the Today tab */
+.nbadge { position:absolute; z-index:2; top:3px; inset-inline-start:calc(50% + 7px); min-width:17px; height:17px; padding:0 4px; border-radius:99px; font-style:normal;
+  background:#ff4d6d; color:#fff; font-size:10.5px; font-weight:800; line-height:17px; text-align:center; box-shadow:0 0 10px rgba(255,77,109,.75), 0 0 0 2px var(--bg); }
+.nbadge.gold { background:#ffc24a; color:#1d1200; box-shadow:0 0 12px rgba(255,194,74,.9), 0 0 0 2px var(--bg); animation:badgePulse 1.4s ease-in-out infinite; }
+@keyframes badgePulse { 0%,100% { transform:scale(1); } 50% { transform:scale(1.2); } }
+
+/* ---------- hero: tap to power up ---------- */
+.st-hero.power .hart img { animation:heroPow .56s ease-out forwards !important; }
+.st-hero.power .ha-aura { animation:none; opacity:1; }
+.st-hero.power::after { content:""; position:absolute; inset:0; z-index:3; border-radius:inherit; pointer-events:none; box-shadow:inset 0 0 0 2px #fff, inset 0 0 36px var(--rc); animation:powRing .56s ease-out forwards; }
+.stage.shake { animation:quake .42s; }
+@keyframes heroPow { 0% { filter:none; transform:scale(1.03); } 30% { filter:brightness(2.3) saturate(1.6); transform:scale(1.14); } 100% { filter:brightness(1.2); transform:scale(1.08); } }
+@keyframes powRing { 0% { opacity:1; } 100% { opacity:0; } }
+
+/* ---------- streak fire: grey, orange, hot, blue ---------- */
+.hud-pill.fire.f0 svg.i { fill:var(--faint); stroke:var(--faint); animation:none; }
+.hud-pill.fire.f2 svg.i { filter:drop-shadow(0 0 5px #ff8a2a); }
+.hud-pill.fire.f2 { border-color:rgba(255,138,42,.45); }
+.hud-pill.fire.f3 svg.i { fill:#4fb3ff; stroke:#bfe6ff; filter:drop-shadow(0 0 6px #2f8bff); animation-duration:1s; }
+.hud-pill.fire.f3 { border-color:rgba(79,179,255,.55); box-shadow:0 0 14px -4px #2f8bff !important; }
+
+/* ---------- XP bar: a spark rides the tip ---------- */
+.hxp i::before, .xpbar i::before { content:""; position:absolute; z-index:1; top:50%; inset-inline-end:0; width:10px; height:10px; margin-top:-5px; border-radius:50%; pointer-events:none;
+  background:radial-gradient(circle, #fff 0, #bfe6ff 30%, transparent 70%); animation:tipPulse 1.5s ease-in-out infinite; }
+@keyframes tipPulse { 0%,100% { opacity:.55; transform:scale(.8); } 50% { opacity:1; transform:scale(1.25); } }
+
+/* ---------- boss: takes a hit ---------- */
+.bossban.hit { animation:quake .45s; }
+.bossban.hit::before { content:""; position:absolute; inset:0; z-index:2; pointer-events:none; background:radial-gradient(circle at 70% 40%, rgba(255,80,100,.55), rgba(255,40,70,.15) 60%); animation:hitFlash .6s ease-out forwards; }
+.bb-dmg { position:absolute; z-index:3; top:30%; left:14%; font-size:32px; font-weight:900; font-style:italic; color:#ff4d6d; text-shadow:0 0 14px #ff4d6d, 0 2px 0 #000; pointer-events:none; animation:dmgFloat 1.5s ease-out forwards; }
+[dir=ltr] .bb-dmg { left:auto; right:14%; }
+@keyframes hitFlash { 0% { opacity:1; } 100% { opacity:0; } }
+@keyframes dmgFloat { 0% { transform:translateY(10px) scale(.5); opacity:0; } 18% { transform:translateY(0) scale(1.2); opacity:1; } 100% { transform:translateY(-40px) scale(1); opacity:0; } }
+
+/* ---------- a finished quest: CLEAR stamp + a light sweep ---------- */
+.qrow { position:relative; }
+.qclear { position:absolute; z-index:2; top:50%; inset-inline-end:30%; padding:1px 8px; border-radius:6px; pointer-events:none; direction:ltr; font-style:normal; font-weight:900; font-size:15px; letter-spacing:2px;
+  color:#ffc24a; border:2px solid #ffc24a; background:rgba(5,7,13,.65); text-shadow:0 0 8px rgba(255,194,74,.8); box-shadow:0 0 12px -2px rgba(255,194,74,.8), inset 0 0 8px -2px rgba(255,194,74,.6);
+  transform:translateY(-50%) rotate(-10deg); opacity:0; animation:clearStamp 1.7s cubic-bezier(.2,.9,.3,1) .15s forwards; }
+@keyframes clearStamp { 0% { transform:translateY(-50%) rotate(-10deg) scale(2.4); opacity:0; } 16% { transform:translateY(-50%) rotate(-10deg) scale(1); opacity:1; } 72% { opacity:1; } 100% { transform:translateY(-50%) rotate(-10deg) scale(1); opacity:0; } }
+.qrow.pop::after { content:""; position:absolute; inset:0; pointer-events:none; background:linear-gradient(90deg, transparent, rgba(124,196,255,.28), transparent) no-repeat; background-size:40% 100%; background-position:-60% 0; animation:rowSweep .9s ease-out forwards; }
+@keyframes rowSweep { to { background-position:160% 0; } }
+
+/* ---------- distant lightning in the sky (dark theme) ---------- */
+.sky { position:fixed; inset:0; z-index:-1; pointer-events:none; opacity:var(--motes); }
+.sky::before { content:""; position:absolute; left:0; right:0; top:0; height:55%; background:radial-gradient(70% 60% at 72% 0%, rgba(160,205,255,.5), transparent 70%); opacity:0; animation:skyFlash 23s linear infinite 6s; }
+.sky svg { position:absolute; top:0; right:4%; width:40%; height:40%; opacity:0; filter:drop-shadow(0 0 6px #7cc4ff) drop-shadow(0 0 16px #2f8bff); animation:skyFlash 23s linear infinite 6s; }
+.sky path { fill:none; stroke:#e9f6ff; stroke-width:1.5; stroke-linejoin:round; stroke-linecap:round; vector-effect:non-scaling-stroke; }
+@keyframes skyFlash { 0%, 95%, 100% { opacity:0; } 95.4% { opacity:.9; } 95.8% { opacity:.1; } 96.3% { opacity:.7; } 97.4% { opacity:0; } }
+
+@media (prefers-reduced-motion: reduce) {
+  nav .ind::after, nav button.on .nr1, nav button.pop *, .nbadge.gold, .hxp i::before, .xpbar i::before, .bossban.hit, .bb-dmg, .qclear, .qrow.pop::after, .sky::before, .sky svg, .stage.shake { animation:none !important; }
+  .qclear, .bb-dmg, .sky { display:none; }
+}
 </style>
 </head>
 <body>
