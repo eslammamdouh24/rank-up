@@ -845,6 +845,59 @@ nav button.on svg.i { stroke:var(--acc-text); }
 .nok svg.i { width:20px; height:20px; }
 .acc.flat { border:0; background:none; margin:8px 0 0; }
 .acc.flat summary { padding-inline:0; }
+/* ---------- motion ---------- */
+:root { --spring:cubic-bezier(.32,.72,0,1); --pop:cubic-bezier(.34,1.45,.64,1); }
+/* screen changes (View Transitions): forward slides in from the reading side, back the other way, tabs fade up */
+nav { view-transition-name:navbar; }
+::view-transition-group(navbar) { animation:none; }
+::view-transition-old(root), ::view-transition-new(root) { animation-duration:.34s; animation-timing-function:var(--spring); animation-fill-mode:both; }
+::view-transition-old(root) { animation-duration:.2s; animation-timing-function:ease-in; }
+html[data-vt=fwd]::view-transition-new(root) { animation-name:vtInE; } html[data-vt=fwd]::view-transition-old(root) { animation-name:vtOutS; }
+html[data-vt=back]::view-transition-new(root) { animation-name:vtInS; } html[data-vt=back]::view-transition-old(root) { animation-name:vtOutE; }
+html[dir=rtl][data-vt=fwd]::view-transition-new(root) { animation-name:vtInS; } html[dir=rtl][data-vt=fwd]::view-transition-old(root) { animation-name:vtOutE; }
+html[dir=rtl][data-vt=back]::view-transition-new(root) { animation-name:vtInE; } html[dir=rtl][data-vt=back]::view-transition-old(root) { animation-name:vtOutS; }
+html[data-vt=tab]::view-transition-new(root) { animation-name:vtRise; } html[data-vt=tab]::view-transition-old(root), html[data-vt=fade]::view-transition-old(root) { animation-name:vtFade; animation-duration:.14s; }
+html[data-vt=fade]::view-transition-new(root) { animation-name:vtFadeIn; animation-duration:.24s; }
+@keyframes vtInE { from { opacity:0; transform:translateX(44px); } }
+@keyframes vtInS { from { opacity:0; transform:translateX(-44px); } }
+@keyframes vtOutS { to { opacity:0; transform:translateX(-28px); } }
+@keyframes vtOutE { to { opacity:0; transform:translateX(28px); } }
+@keyframes vtRise { from { opacity:0; transform:translateY(10px); } }
+@keyframes vtFade { to { opacity:0; } }
+@keyframes vtFadeIn { from { opacity:0; } }
+/* bottom bar: a soft pill glides to the open tab */
+nav .wrap { position:relative; }
+nav .ind { position:absolute; top:10px; left:0; width:58px; height:32px; border-radius:16px; background:var(--surface-2); transition:transform .5s var(--spring), opacity .2s; pointer-events:none; opacity:0; }
+nav button { position:relative; z-index:1; transition:transform .12s ease, color .25s ease; }
+nav button.on svg.i { animation:navPop .45s var(--pop); }
+@keyframes navPop { 0% { transform:scale(.8); } 100% { transform:none; } }
+/* tabs inside a screen: the highlight slides */
+.seg { position:relative; }
+.seg .segpill { position:absolute; top:4px; bottom:4px; left:0; border-radius:12px; background:var(--surface-3); transition:transform .42s var(--spring), width .42s var(--spring); pointer-events:none; }
+.seg.haspill button { position:relative; z-index:1; transition:color .25s ease, transform .12s ease; }
+.seg.haspill button.on { background:none; }
+/* panels: springy open, quick close */
+.sheet { transition:transform .46s var(--spring); }
+.sheet-bg:not(.open) .sheet { transition-duration:.22s; transition-timing-function:cubic-bezier(.4,0,1,1); }
+.cfm-box { transform:scale(.9); transition:transform .32s var(--pop), opacity .18s ease; }
+.cfm:not(.in) .cfm-box { transition-duration:.16s; }
+.snack { transition:transform .4s var(--spring), opacity .25s ease; }
+.toast { animation:toastIn .38s var(--spring); }
+@keyframes toastIn { from { opacity:0; transform:translate(-50%,-14px) scale(.96); } }
+.mbox { animation:pop .5s var(--pop); }
+/* a finished task: the tick draws itself */
+.qrow.pop .qic svg.i path { stroke-dasharray:22; animation:draw .42s .12s cubic-bezier(.65,0,.35,1) both; }
+@keyframes draw { from { stroke-dashoffset:22; } to { stroke-dashoffset:0; } }
+.tl li .st svg.i path { stroke-dasharray:22; animation:draw .4s cubic-bezier(.65,0,.35,1) both; }
+.dots i { transition:background-color .3s ease, transform .3s var(--pop); }
+.dots i.cur { transform:scale(1.15); }
+/* speed: long lists draw only what's on screen */
+.exlist .exrow, .card.flush > .exrow { content-visibility:auto; contain-intrinsic-size:auto 72px; }
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation:none !important; }
+  nav .ind, .seg .segpill, .sheet, .snack, .cfm-box { transition:none !important; }
+  nav button.on svg.i, .toast, .mbox, .qrow.pop .qic svg.i path, .tl li .st svg.i path { animation:none !important; }
+}
 </style>
 </head>
 <body>

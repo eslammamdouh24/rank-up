@@ -514,6 +514,7 @@ function showQueue() {
   document.body.appendChild(m);
   if (big) burst();
 }
+function buzz() { try { if (navigator.vibrate && !RM.matches) navigator.vibrate(12); } catch (e) { } }
 function xpPop(n) {
   const el = document.createElement('div'); el.className = 'xp-pop'; el.innerHTML = `${ic('bolt')}+${n} XP`; document.body.appendChild(el);
   setTimeout(() => el.remove(), 1500);
@@ -546,18 +547,65 @@ const TAB_OF = { flow: 'today', workout: 'today', play: 'today', prog: 'trophies
 let exiFrom = 'me';
 let route = 'today';
 const scrollMem = {};
+$('nav .wrap').insertAdjacentHTML('afterbegin', '<i class="ind" aria-hidden="true"></i>');
 $$('nav button').forEach(b => {
   const [i, l] = NAV[b.dataset.tab]; b.innerHTML = ic(i) + l;
   b.addEventListener('click', () => go(b.dataset.tab, { top: route === b.dataset.tab }));   // tap the open tab again = back to top
 });
+const RM = matchMedia('(prefers-reduced-motion: reduce)');
+// how deep a screen sits: tabs 0, their pages 1, details 2, the workout player 3 (decides which way the screen slides)
+function depth(r) { const [n, a] = r.split(':'); return n === 'flow' || n === 'play' || n === 'exi' ? 3 : n === 'prog' || n === 'edit' ? 2 : a != null || TAB_OF[n] ? 1 : 0; }
+function tabOf(r) { const n = r.split(':')[0]; return n === 'exi' ? null : TAB_OF[n] || n; }
+function motionKind(a, b) {
+  if (a === b) return '';
+  const ta = tabOf(a), tb = tabOf(b);
+  if (ta && tb && ta !== tb) return 'tab';
+  const da = depth(a), db = depth(b);
+  if (db !== da) return db > da ? 'fwd' : 'back';
+  const [na, ia] = a.split(':'), [nb, ib] = b.split(':');
+  if (na === 'flow' && nb === 'flow') return +ib > +ia ? 'fwd' : 'back';
+  return 'fade';
+}
 function go(r, opt = {}) {
   if (r.startsWith('exi:') && !route.startsWith('exi:')) exiFrom = route;
   scrollMem[route] = window.scrollY;
   $$('.sheet-bg').forEach(m => { m.classList.remove('open'); setTimeout(() => m.remove(), 220); });   // a sheet never outlives its screen
-  const base = route.split(':')[0], prev = route;
-  route = r; stopTimers(); render();
-  if (r.split(':')[0] !== base || /^(prog|exi|me|trophies):/.test(r) || /^(me|trophies):/.test(prev)) { const a = $('#app'); a.classList.remove('enter'); void a.offsetWidth; a.classList.add('enter'); clearTimeout(go.t); go.t = setTimeout(() => a.classList.remove('enter'), 900); }   // never leave content hidden
-  window.scrollTo(0, opt.top || r.startsWith('flow') ? 0 : (scrollMem[r] || 0));
+  const prev = route, kind = motionKind(prev, r);
+  const draw = () => { route = r; stopTimers(); render(); window.scrollTo(0, opt.top || r.startsWith('flow') ? 0 : (scrollMem[r] || 0)); };
+  const root = document.documentElement;
+  if (kind && document.startViewTransition && !RM.matches && !document.hidden) {   // the old screen slides/fades out while the new one comes in
+    root.dataset.vt = kind;
+    const t = document.startViewTransition(draw);
+    t.finished.finally(() => { if (root.dataset.vt === kind) delete root.dataset.vt; });
+    setTimeout(() => { if (route !== r) t.skipTransition(); }, 300);   // never wait on a stuck animation: the screen still changes
+    return;
+  }
+  draw();
+  if (kind && !RM.matches) { const a = $('#app'); a.classList.remove('enter'); void a.offsetWidth; a.classList.add('enter'); clearTimeout(go.t); go.t = setTimeout(() => a.classList.remove('enter'), 900); }   // older phones: simple rise-in
+}
+// the bottom bar's moving highlight
+function moveInd() {
+  const ind = $('nav .ind'), on = $('nav button.on');
+  if (!ind) return;
+  if (!on || !on.offsetWidth) { ind.style.opacity = 0; moveInd.hid = true; return; }
+  const x = on.offsetLeft + on.offsetWidth / 2 - ind.offsetWidth / 2;
+  if (moveInd.hid !== false) { ind.style.transition = 'none'; ind.style.transform = `translateX(${x}px)`; void ind.offsetWidth; ind.style.transition = ''; moveInd.hid = false; }
+  else ind.style.transform = `translateX(${x}px)`;
+  ind.style.opacity = 1;
+}
+addEventListener('resize', () => { moveInd.hid = true; moveInd(); placePills(); });
+// tab pills slide from the old choice to the new one
+function placePills(from) {
+  $$('#app .seg').forEach(sg => {
+    let p = sg.querySelector(':scope > .segpill');
+    if (!p) { p = document.createElement('i'); p.className = 'segpill'; sg.prepend(p); sg.classList.add('haspill'); }
+    const on = sg.querySelector('button.on');
+    if (!on) { p.style.opacity = 0; return; }
+    const to = { x: on.offsetLeft, w: on.offsetWidth }, f = from && from[sg.id];
+    const put = b => { p.style.width = b.w + 'px'; p.style.transform = `translateX(${b.x}px)`; };
+    p.style.transition = 'none'; put(f || to); p.style.opacity = 1;
+    if (f && !RM.matches) { void p.offsetWidth; p.style.transition = ''; put(to); }
+  });
 }
 function render(keepScroll) {
   $('#app').classList.remove('enter');   // only moving to another screen animates (go adds it back after drawing)
@@ -566,12 +614,14 @@ function render(keepScroll) {
   const tab = name === 'exi' ? (TAB_OF[exiFrom.split(':')[0]] || exiFrom.split(':')[0]) : (TAB_OF[name] || name);
   $$('nav button').forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
   document.body.classList.toggle('focus', name === 'flow' || name === 'play');
+  moveInd();
   keepAwake(name === 'flow' || name === 'play');
   const v = { today: vToday, workout: vWorkout, flow: vFlow, play: vPlay, prog: vProg, progress: vProgress, meas: vMeas, me: vMe, edit: vEdit, exi: vExi, trophies: vJourney }[name] || vToday;
   $('#app').innerHTML = v(arg);
   $$('#app [data-go]').forEach(el => el.addEventListener('click', () => { if (el.dataset.ptab) progTab = el.dataset.ptab; go(el.dataset.go); }));
   const b = BIND[name]; if (b) b(arg);
   if (keepScroll) window.scrollTo(0, y);
+  placePills();
   animateIn();
   award();
 }
@@ -580,7 +630,18 @@ const mrow = (attrs, icon, title, val = '', iconStyle = '') => `<button class="m
 const backTo = (to, label) => `<button class="back" data-go="${to}">${ic('back')}${label}</button>`;
 const header = (title, right = '') => `<div class="ph"><h1>${title}</h1>${right}</div>`;
 const segs = (id, cur, items) => `<div class="seg" id="${id}">${items.map(([v, l]) => `<button data-v="${v}" class="${cur === v ? 'on' : ''}">${l}</button>`).join('')}</div>`;
-function bindSeg(id, set) { $$('#' + id + ' button').forEach(b => b.addEventListener('click', () => { set(b.dataset.v); window.scrollTo(0, 0); render(); })); }
+function bindSeg(id, set) {
+  $$('#' + id + ' button').forEach(b => b.addEventListener('click', () => {
+    if (b.classList.contains('on')) return;
+    const on = $('#' + id + ' button.on'), from = on ? { [id]: { x: on.offsetLeft, w: on.offsetWidth } } : null;
+    set(b.dataset.v); window.scrollTo(0, 0); render(); placePills(from);
+    const sg = $('#' + id); if (!sg || RM.matches) return;   // what's under the tabs fades in
+    let el = sg; while (el.parentElement && el.parentElement.id !== 'app') el = el.parentElement;
+    const list = []; for (let n = sg.nextElementSibling; n; n = n.nextElementSibling) list.push(n);
+    for (let n = el !== sg ? el.nextElementSibling : null; n; n = n.nextElementSibling) list.push(n);
+    list.forEach((n, i) => n.animate([{ opacity: 0, transform: 'translateY(8px)' }, { opacity: 1, transform: 'none' }], { duration: 320, delay: Math.min(i, 4) * 30, easing: 'cubic-bezier(.32,.72,0,1)', fill: 'backwards' }));
+  }));
+}
 
 // ------------------------------------------------------------------ TODAY
 function flowSteps(d) {
@@ -604,14 +665,14 @@ function row(i, st, log, w, nextIdx) {
   let th, t, sub, tag = '';
   if (st.id === 'ex') {
     const e = exInfo(st.it.k);
-    th = e.img ? `<img class="th" src="${img(e.img)}" alt="">` : `<span class="th">${ic('dumbbell')}</span>`; t = en(esc(e.name)); sub = nr(st.it.s);
+    th = e.img ? `<img class="th" loading="lazy" decoding="async" src="${img(e.img)}" alt="">` : `<span class="th">${ic('dumbbell')}</span>`; t = en(esc(e.name)); sub = nr(st.it.s);
     if (st.it.k !== st.it.orig) tag = '<span class="tag">بديل</span>';
     if (st.it.extra) tag = '<span class="tag">إضافي</span>';
     if ((log && log.skip || {})[st.it.k]) tag = '<span class="tag">اتخطّى</span>';
   } else {
     const m = { neck: ['الرقبة النهارده', 'سؤال واحد', null, 'shield'], warm: ['الإحماء', `${routineMin('warm')} دقيقة • ${warmItems(log && log.w || todayType()).length} حركة`, 'Bicycling_Stationary'],
       cardio: ['مشي تريدميل', cardioFor(w)[0] + ' دقيقة', 'Walking_Treadmill'], cool: ['الإطالات', '8 دقايق • 9 إطالات', 'Kneeling_Hip_Flexor'] }[st.id];
-    th = m[2] ? `<img class="th" src="${img(m[2])}" alt="">` : `<span class="th">${ic(m[3])}</span>`; t = m[0]; sub = m[1];
+    th = m[2] ? `<img class="th" loading="lazy" decoding="async" src="${img(m[2])}" alt="">` : `<span class="th">${ic(m[3])}</span>`; t = m[0]; sub = m[1];
   }
   return `<li class="${dn ? 'done' : ''} ${i === nextIdx ? 'next' : ''}" data-go="flow:${i}">${th}<span class="nm">${t}${tag}<small>${sub}</small></span><span class="st">${dn ? ic('check') : ''}</span></li>`;
 }
@@ -1038,6 +1099,7 @@ function vToday() {
   if (lastDone.d !== d) lastDone = { d, ids: new Set(qs.filter(q => q.done).map(q => q.id)) };
   const just = new Set(qs.filter(q => q.done && !lastDone.ids.has(q.id)).map(q => q.id));
   lastDone.ids = new Set(qs.filter(q => q.done).map(q => q.id));
+  if (just.size) buzz();
   const C = 2 * Math.PI * 42, pct = nDone / qs.length;
   let h = `<div class="topbar"><div><div class="brand">RANK UP</div><div class="d">${nice(t)}</div></div><button class="lvchip" data-go="trophies">${rankBadge(s.rank, 'xs')}<b class="ltr">LV ${s.level}</b></button></div>`;
   if (!past && painAlert(t)) h += painCard();
@@ -1567,7 +1629,7 @@ BIND.flow = arg => {
   if (ds) ds.addEventListener('click', () => {
     const cur = sets.findIndex((x, j) => j < it.n && !x.d), kg = $('#kg'), r = $('#r');
     sets[cur] = { d: 1, kg: kg ? kg.value.trim() : '', r: r.value.trim() };
-    save();
+    save(); buzz();
     restTotal = parseInt(exInfo(it.k).rest, 10) || 60; restEnd = Date.now() + restTotal * 1000;   // rest after every set, then moves on by itself
     rerender();
   });
@@ -2238,7 +2300,7 @@ function notifCard() {
     <button class="tlink muted" id="nOff" style="width:100%;justify-content:center">${ic('x')}وقّف كل الإشعارات</button>
     <div class="small ltr" id="nStatus" style="text-align:center;font-size:11.5px"></div></div></details></div>`;
 }
-const APP_VERSION = '2026.12.02-e';
+const APP_VERSION = '2026.12.02-f';
 // send a short error report to the push server (no personal data), so problems on the phone can be found
 function report(step, e, info = '') {
   if (!self.PUSH_URL) return;
@@ -2367,6 +2429,7 @@ function toast(t) { const el = document.createElement('div'); el.className = 'to
 render();
 openFromLink();
 if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(() => {});
-setTimeout(syncPush, 3000);
-setTimeout(refreshEndpoint, 2000);
-setTimeout(cloudSync, 4000);   // weekly cloud backup (when it's on)   // keep the server's copy of your reminder times up to date
+const idle = (f, ms) => setTimeout(() => (window.requestIdleCallback || (g => g()))(f, { timeout: 3000 }), ms);   // only when the phone isn't busy
+idle(syncPush, 3000);
+idle(refreshEndpoint, 2000);
+idle(cloudSync, 4000);   // weekly cloud backup (when it's on)   // keep the server's copy of your reminder times up to date
