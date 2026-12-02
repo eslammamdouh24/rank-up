@@ -834,6 +834,7 @@ nav button.on svg.i { stroke:var(--acc-text); }
 .card.flush { padding:0 14px; }
 .mlist { text-align:start; margin:14px 0 4px; display:flex; flex-direction:column; gap:10px; }
 .mli { display:flex; align-items:center; gap:10px; }
+.mli > span { min-width:0; flex:1; }
 .mli > svg.i { width:20px; height:20px; color:var(--acc-text); flex:none; }
 .mli b { display:block; font-size:15px; } .mli small { color:var(--muted); font-size:13px; }
 /* tidy pass */
@@ -1105,6 +1106,49 @@ body.swiping #app * { pointer-events:none; }
 .exrow .n .lvl { display:flex; width:max-content; margin-top:6px; }
 .exrow .n .lvl .bars { font-size:inherit; color:inherit; }
 .media > .lvl { position:absolute; top:12px; inset-inline-end:12px; z-index:2; background:var(--surface); box-shadow:0 2px 0 var(--edge); padding:7px 10px; font-size:12px; }
+.exrow .n .lvrow { display:flex; flex-wrap:wrap; gap:6px; margin-top:6px; }
+.exrow .n .lvrow .lvl { margin:0; }
+.lock { display:inline-flex; align-items:center; gap:4px; font-style:normal; font-size:11px; font-weight:800; line-height:1; padding:5px 8px; border-radius:999px; color:var(--muted); background:var(--surface-2); white-space:nowrap; }
+.exrow .n .lock { color:var(--muted); font-size:11px; }
+.lock svg.i { width:12px; height:12px; stroke-width:2.4; }
+.exrow.locked img, .exrow.locked .n b, .exrow.locked .n > span:not(.lvrow) { opacity:.45; filter:grayscale(.7); }
+.lvnote { margin:12px 4px 0; line-height:1.6; opacity:.8; }
+.lvwhy { display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:10px; }
+.lvwhy > span { font-size:12.5px; color:var(--muted); font-weight:600; }
+.lockcall svg.i { stroke:var(--muted); }
+.lg-top { display:flex; align-items:center; gap:8px; width:100%; }
+.lg-top .en { flex:1; }
+.lg-top .lvl { font-size:10px; padding:4px 7px; }
+
+.lastkg { display:inline-flex; align-items:center; gap:5px; font-style:normal; font-size:11px; font-weight:700; line-height:1; padding:5px 8px; border-radius:999px; color:var(--muted); background:var(--surface-2); white-space:nowrap; }
+.exrow .n .lastkg { color:var(--muted); font-size:11px; }
+.lastkg b { color:var(--text); font-weight:800; }
+.lastkg svg.i { width:12px; height:12px; stroke-width:2.4; }
+.lastline b { display:block; font-size:18px; font-weight:800; color:var(--text); margin-top:2px; }
+.exrow.locked .addic svg.i { stroke:var(--muted); }
+.lastin { display:inline-flex; align-items:center; gap:3px; margin-inline-start:6px; color:var(--acc-text); font-weight:700; white-space:nowrap; }
+.lastin svg.i { width:12px; height:12px; stroke-width:2.4; }
+/* ---------- iOS glass: the bar floats over the content, sheets and pop-ups are frosted ---------- */
+:root { --glass-bg:color-mix(in srgb, var(--surface) 60%, transparent); --glass-line:color-mix(in srgb, var(--text) 13%, transparent); --glass-hi:rgba(255,255,255,.22); }
+body { position:relative; }
+nav { position:absolute !important; left:0 !important; right:0 !important; bottom:0 !important; pointer-events:none; contain:none; background:none; }
+nav .wrap { pointer-events:auto; width:calc(100% - 24px); max-width:460px; margin:0 auto max(10px, calc(min(env(safe-area-inset-bottom), 34px) - 6px));
+  padding:6px 4px !important; border-radius:30px; border:1px solid var(--glass-line) !important; background:var(--glass-bg) !important;
+  -webkit-backdrop-filter:blur(22px) saturate(1.9); backdrop-filter:blur(22px) saturate(1.9);
+  box-shadow:inset 0 1px 0 var(--glass-hi), 0 10px 30px rgba(0,0,0,.28); }
+nav .ind { top:6px; }
+#app { padding-bottom:calc(max(10px, min(env(safe-area-inset-bottom), 34px) - 6px) + 104px) !important; }
+body.focus #app { padding-bottom:calc(env(safe-area-inset-bottom) + 24px) !important; }
+.sheet-bg .sheet { background:color-mix(in srgb, var(--surface) 82%, transparent); -webkit-backdrop-filter:blur(28px) saturate(1.8); backdrop-filter:blur(28px) saturate(1.8);
+  border-top:1px solid var(--glass-line); box-shadow:inset 0 1px 0 var(--glass-hi); }
+.modal .mbox { background:color-mix(in srgb, var(--surface) 80%, transparent); -webkit-backdrop-filter:blur(26px) saturate(1.8); backdrop-filter:blur(26px) saturate(1.8);
+  border:1px solid var(--glass-line); box-shadow:inset 0 1px 0 var(--glass-hi), 0 20px 50px rgba(0,0,0,.35); }
+body .snack { background:color-mix(in srgb, var(--surface) 70%, transparent); color:var(--text); -webkit-backdrop-filter:blur(20px) saturate(1.8); backdrop-filter:blur(20px) saturate(1.8);
+  border:1px solid var(--glass-line); box-shadow:inset 0 1px 0 var(--glass-hi), 0 10px 30px rgba(0,0,0,.3); }
+body .snack { bottom:calc(max(10px, min(env(safe-area-inset-bottom), 34px) - 6px) + 86px); }
+@media (prefers-reduced-transparency: reduce) {
+  nav .wrap, .sheet-bg .sheet, .modal .mbox, body .snack { background:var(--surface) !important; -webkit-backdrop-filter:none; backdrop-filter:none; }
+}
 </style>
 </head>
 <body>

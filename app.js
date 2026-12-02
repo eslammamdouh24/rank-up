@@ -65,6 +65,8 @@ const P = {
   back: '<path d="M9 6l6 6-6 6"/>',
   chev: '<path d="M15 6l-6 6 6 6"/>',
   flame: '<path d="M12 2.5c.8 3.2 5.5 5.3 5.5 10.5a5.5 5.5 0 0 1-11 0c0-2.4 1.2-4 2.4-5 .1 2 1 3.2 2.3 3.4-.4-3.2.2-6.2.8-8.9z"/>',
+  lock: '<rect x="5" y="11" width="14" height="10" rx="2.5"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
+  unlock: '<rect x="5" y="11" width="14" height="10" rx="2.5"/><path d="M8 11V8a4 4 0 0 1 7.6-1.8"/>',
   bolt: '<path d="M13 2L4.5 13.5H11L10 22l8.5-11.5H12z"/>',
   scale: '<rect x="3.5" y="3.5" width="17" height="17" rx="4"/><path d="M8 10a4 4 0 0 1 8 0M12 10l1.8-2"/>',
   ruler: '<path d="M3 16.5L16.5 3 21 7.5 7.5 21z"/><path d="M7.5 12.5l2 2M10.5 9.5l2 2M13.5 6.5l2 2"/>',
@@ -286,12 +288,29 @@ function lastKg(k, before) {
   const kgs = last ? last.map(x => num(x.kg)).filter(x => x != null) : [];
   return kgs.length ? Math.max(...kgs) : null;
 }
+function lastMap() {   // the last time you did each exercise: {k: {d, kg, reps}}
+  const key = saveN + ':' + today();
+  if (lastMap.k === key) return lastMap.v;
+  const m = {};
+  Object.keys(S.logs).sort().reverse().forEach(d => {
+    const ex = (S.logs[d] || {}).ex || {};
+    Object.keys(ex).forEach(k => {
+      if (m[k]) return;
+      const a = (ex[k] || []).filter(x => x.d); if (!a.length) return;
+      const kgs = a.map(x => num(x.kg)).filter(x => x != null);
+      m[k] = { d, kg: kgs.length ? Math.max(...kgs) : null, reps: a.map(x => x.r || '—').join(' / ') };
+    });
+  });
+  lastMap.k = key; lastMap.v = m; return m;
+}
+const lastPill = k => { const l = lastMap()[k]; return l ? `<i class="lastkg">${ic('undo')}<b class="ltr">${l.kg != null ? fmt(l.kg) + ' kg' : esc(l.reps)}</b>${nice(l.d)}</i>` : ''; };
+const lastLine = k => { const l = lastMap()[k]; return l ? `<div class="hint lastline">${ic('undo')}<span>${L2('آخر مرة', 'Last time')} • ${nice(l.d)}<b class="ltr">${l.kg != null ? fmt(l.kg) + ' kg × ' : ''}${esc(l.reps)}</b></span></div>` : ''; };
 function hintFor(it, d) {
   const last = lastFor(it.k, d);
   if (!last) return it.bw ? '' : `<div class="hint">${ic('info')}<span>أول مرة؟ اختار وزن تخلّص بيه ${nr(it.reps)} ولسه فاضلك 3.</span></div>`;
   const kg = lastKg(it.k, d);
   const allTop = last.length >= it.n && last.every(x => (num(x.r) || 0) >= it.top);
-  if (!it.bw && !it.time && allTop && kg != null) return `<div class="hint up">${ic('up')}<span>آخر مرة كسّرتها! زوّد أصغر درجة النهارده.</span></div>`;
+  if (!it.bw && !it.time && allTop && kg != null) return `<div class="hint up">${ic('up')}<span>${L2(`آخر مرة <b class="ltr">${fmt(kg)} kg</b> وكسّرتها! زوّد أصغر درجة النهارده.`, `Last time <b class="ltr">${fmt(kg)} kg</b> and you crushed it! Add the smallest step today.`)}</span></div>`;
   return `<div class="hint">${ic('undo')}<span>آخر مرة: ${kg != null ? `<span class="ltr">${fmt(kg)} kg</span> • ` : ''}<span class="ltr">${last.map(x => esc(x.r || '—')).join(' / ')}</span></span></div>`;
 }
 
@@ -482,6 +501,8 @@ function award() {
   if (s.level > S.seenLevel) {
     const r = rankOf(s.level), old = rankOf(S.seenLevel);
     QUEUE.push(r[1] !== old[1] ? { badge: r, t: 'رتبة جديدة!', sub: `رتبة ${r[1]} • ${r[2]}` } : { lv: 1, from: S.seenLevel, to: s.level, t: '<span class="ltr">LEVEL UP</span>', sub: 'وصلت مستوى ' + s.level });
+    const opened = Object.keys(EX).filter(k => UNLOCK[lvOf(k)] > S.seenLevel && UNLOCK[lvOf(k)] <= s.level && !PLAN_EX.has(k));
+    if (opened.length) QUEUE.push({ ico: 'unlock', t: L2('تمارين جديدة اتفتحت!', 'New exercises unlocked!'), sub: `<span class="ltr" style="white-space:normal;display:inline-block">${opened.slice(0, 4).map(k => EX[k].name).join(' • ')}${opened.length > 4 ? ' +' + (opened.length - 4) : ''}</span>` });
     S.seenLevel = s.level;
   }
   PROGRAMS.forEach(p => {   // finished programs + "day counted" celebrations
@@ -748,7 +769,7 @@ function flowSteps(d) {
 function stepDone(st, log) {
   if (!log) return false;
   if (st.id === 'neck') return !!log.neck;
-  if (st.id === 'ex') return (log.ex[st.it.k] || []).filter(x => x.d).length >= st.it.n || !!(log.skip || {})[st.it.k];
+  if (st.id === 'ex') return ((log.ex || {})[st.it.k] || []).filter(x => x.d).length >= st.it.n || !!(log.skip || {})[st.it.k];
   if (st.id === 'done') return false;
   return !!log[st.id];
 }
@@ -763,6 +784,7 @@ function row(i, st, log, w, nextIdx) {
   if (st.id === 'ex') {
     const e = exInfo(st.it.k);
     th = e.img ? `<img class="th" loading="lazy" decoding="async" src="${img(e.img)}" alt="">` : `<span class="th">${ic('dumbbell')}</span>`; t = en(esc(e.name)); sub = nr(st.it.s);
+    const lk = lastKg(st.it.k, today()); if (lk != null) sub += ` <b class="lastin">${ic('undo')}${L2('آخر مرة', 'Last')} <span class="ltr">${fmt(lk)} kg</span></b>`;
     if (st.it.k !== st.it.orig) tag = '<span class="tag">بديل</span>';
     if (st.it.extra) tag = '<span class="tag">إضافي</span>';
     if ((log && log.skip || {})[st.it.k]) tag = '<span class="tag">اتخطّى</span>';
@@ -1421,7 +1443,7 @@ function dayLines(d, q) {   // what happened on a day, as rows (gym first)
       if (!q) L.push(`<div class="lg-h">${ic('dumbbell')}<b>${l.w ? en(LABEL[l.w] || l.w) : 'جيم'}</b><span>${ks.reduce((t, k) => t + l.ex[k].filter(x => x.d).length, 0)} مجموعات</span></div>`);
       ks.forEach(k => {
         const e = exInfo(k), sets = l.ex[k].filter(x => x.d).map(x => esc((x.kg ? x.kg + '×' : '') + (x.r || '?'))).join(' · ');
-        L.push(`<button class="lg-ex" data-go="exi:${k}"><span class="en">${esc(e.name)}</span><span class="ltr">${sets}</span></button>`);
+        L.push(`<button class="lg-ex" data-go="exi:${k}"><span class="lg-top"><span class="en">${esc(e.name)}</span>${EX[k] ? lvChip(k) : ''}</span><span class="ltr">${sets}</span></button>`);
       });
       if (!q && l.cardio) L.push(`<div class="lg-r">${ic('walk')}<span>تريدميل</span><b class="ltr">${l.cardioMin || cardioFor(progWeek(d))[0]} min</b></div>`);
     }
@@ -1586,7 +1608,8 @@ function addExSheet(d) {
     <div class="field"><label>العدات</label><input id="xreps" value="10–12" style="width:120px"></div>
     <h3 style="margin-top:14px">من مكتبة التمارين</h3>
     <div class="searchbox">${ic('search')}<input id="xq" placeholder="دوّر على تمرين..."></div>
-    <div class="exlist">${lib.map(k => `<button class="exrow" data-add="${k}"><img loading="lazy" decoding="async" src="${img(EX[k].img)}" alt=""><div class="n"><b>${EX[k].name}</b><span>${EX[k].ar}</span>${lvChip(k)}</div><span class="addic">${ic('plus')}</span></button>`).join('')}</div>
+    <div class="exlist">${lib.map(k => isOpenEx(k) ? `<button class="exrow" data-add="${k}"><img loading="lazy" decoding="async" src="${img(EX[k].img)}" alt=""><div class="n"><b>${EX[k].name}</b><span>${EX[k].ar}</span><span class="lvrow">${lvChip(k)}</span></div><span class="addic">${ic('plus')}</span></button>`
+      : `<button class="exrow locked" data-locked="${k}"><img loading="lazy" decoding="async" src="${img(EX[k].img)}" alt=""><div class="n"><b>${EX[k].name}</b><span>${EX[k].ar}</span><span class="lvrow">${lvChip(k)}${lockChip(k)}</span></div><span class="addic">${ic('lock')}</span></button>`).join('')}</div>
     <h3 style="margin-top:14px">أو تمرين باسم من عندك</h3>
     <div class="field"><input class="wide" id="xname" placeholder="مثلًا: Hip Abduction Machine"><button class="btn sm" id="xcustom">${ic('plus')}أضف</button></div>`, (m, close) => {
     m.querySelectorAll('#xn button').forEach(b => b.addEventListener('click', () => {
@@ -1598,6 +1621,7 @@ function addExSheet(d) {
       l.extra = (l.extra || []).concat([{ k, n, reps }]); save(); close(); render(true); toast('اتضاف للتمارين');
     };
     m.querySelectorAll('[data-add]').forEach(b => b.addEventListener('click', () => add(b.dataset.add)));
+    m.querySelectorAll('[data-locked]').forEach(b => b.addEventListener('click', () => { const k = b.dataset.locked; buzz([20, 40, 20]); bump(b.querySelector('.lock')); toast(L2(`بيفتح في رتبة ${lockRank(k)[1]} (مستوى ${UNLOCK[lvOf(k)]})`, `Opens at rank ${lockRank(k)[1]} (level ${UNLOCK[lvOf(k)]})`)); }));
     m.querySelector('#xq').addEventListener('input', e => {
       const q = e.target.value.trim().toLowerCase();
       m.querySelectorAll('[data-add]').forEach(b => { const x = EX[b.dataset.add]; b.style.display = !q || (x.name + ' ' + x.ar).toLowerCase().includes(q) ? '' : 'none'; });
@@ -2124,21 +2148,47 @@ const MUSCLES = [['legs', 'رجل', ['legpress', 'hack', 'goblet', 'splitsquat',
   ['chest', 'صدر', ['chestpress', 'inclinemach', 'dbbench', 'inclinedb', 'pecfly', 'crossover', 'dbfly', 'pushup']],
   ['arms', 'دراع', ['triceps', 'revpush', 'triext', 'dipmach', 'curl', 'preacher', 'dbcurl', 'ezcurl', 'hammer']],
   ['core', 'بطن', ['deadbug', 'pallof', 'plank', 'sideplank', 'revcrunch']]];
-// how hard each exercise is to do well: 1 beginner, 2 intermediate, 3 advanced
-const LVL = { legpress: 1, goblet: 1, legcurl: 1, lyingcurl: 1, legext: 1, bridge: 1, abductor: 1, adductor: 1, calfpress: 1, seatcalf: 1, hack: 2, stepup: 2, splitsquat: 3, rdl: 3,
-  pulldown: 1, underpull: 1, vbar: 1, row: 1, machinerow: 1, revfly: 1, backext: 1, onearmcable: 2, inclinerow: 2, dbrow: 2, facepull: 2, sapull: 2, rearcable: 2, assistpull: 3,
-  chestpress: 1, inclinemach: 1, pecfly: 1, dbbench: 2, inclinedb: 2, crossover: 2, pushup: 2, dbfly: 3,
-  triceps: 1, revpush: 1, triext: 1, dipmach: 1, curl: 1, preacher: 1, dbcurl: 1, hammer: 1, ezcurl: 2,
-  deadbug: 1, plank: 1, pallof: 2, sideplank: 2, revcrunch: 2 };
+// How hard an exercise is to do well, scored from what research says adds skill:
+//  f free weights: you steady the path yourself (instability raises stabilizer demand and lowers force: Behm & Anderson 2006)
+//  m more than one joint (ACSM 2009: single-joint lifts need less skill)
+//  b balance on one leg / one side (Behm & Anderson 2006)
+//  w your own body weight is the load (hard to make lighter)
+//  d rated above beginner in free-exercise-db, the open database the photos come from
+// 0–1 points = beginner, 2 = intermediate, 3+ = advanced
+const LVF = { legpress: 'm', goblet: 'fm', legcurl: '', lyingcurl: '', legext: '', bridge: '', abductor: '', adductor: '', calfpress: '', seatcalf: '', hack: 'm', stepup: 'fmbd', splitsquat: 'fmb', rdl: 'fm',
+  pulldown: 'm', underpull: 'm', vbar: 'md', row: 'm', machinerow: 'm', revfly: '', backext: '', onearmcable: 'md', inclinerow: 'fm', dbrow: 'fm', facepull: 'md', sapull: '', rearcable: '', assistpull: 'mw',
+  chestpress: 'm', inclinemach: 'm', pecfly: '', crossover: '', dbbench: 'fm', inclinedb: 'fm', pushup: 'mw', dbfly: 'f',
+  triceps: '', revpush: '', triext: '', dipmach: 'm', curl: '', preacher: '', dbcurl: 'f', hammer: 'f', ezcurl: 'f',
+  deadbug: 'm', plank: '', pallof: '', sideplank: 'bw', revcrunch: '' };
+const L2 = (ar, en) => LANG === 'en' ? en : ar;
+const LVF_T = { f: ['أوزان حرة', 'Free weights'], m: ['أكتر من مفصل', 'Multi-joint'], b: ['توازن على ناحية', 'Balance on one side'], w: ['وزن جسمك', 'Your body weight'], d: ['أصعب في قاعدة البيانات', 'Rated harder in the database'] };
 const LVL_T = [, ['مبتدئ', 'Beginner'], ['متوسط', 'Intermediate'], ['متقدم', 'Advanced']];
-const lvOf = k => LVL[k] || 2;
+const lvOf = k => { const p = (LVF[k] || '').length; return LVF[k] == null ? 2 : p <= 1 ? 1 : p === 2 ? 2 : 3; };
 const byLevel = ks => ks.map((k, i) => [k, i]).sort((a, b) => lvOf(a[0]) - lvOf(b[0]) || a[1] - b[1]).map(x => x[0]);
-const lvChip = k => { const n = lvOf(k); return `<i class="lvl l${n}"><span class="bars">${[1, 2, 3].map(x => `<b class="${x <= n ? 'on' : ''}"></b>`).join('')}</span>${LVL_T[n][LANG === 'en' ? 1 : 0]}</i>`; };
+const lvChip = k => { const n = lvOf(k); return `<i class="lvl l${n}"><span class="bars">${[1, 2, 3].map(x => `<b class="${x <= n ? 'on' : ''}"></b>`).join('')}</span>${L2(...LVL_T[n])}</i>`; };
+const lvWhy = k => (LVF[k] || '').split('').map(c => L2(...LVF_T[c])).join(' • ') || L2('جهاز أو كابل بمسار ثابت • مفصل واحد', 'Machine or cable with a set path • one joint');
+// unlock by rank: beginner is always open, intermediate opens at rank D (level 5), advanced at rank C (level 10).
+// Exercises in your program, or ones you've already done, are always open.
+const UNLOCK = [, 1, 5, 10];
+const PLAN_EX = new Set([...Object.values(WORKOUTS).flat(), ...UPPER.map(x => x[0]), ...LOWER.map(x => x[0]), ...Object.values(FOCUS).flat().map(x => x[0])]);
+function openSet() {
+  const key = saveN + ':' + today();
+  if (openSet.k === key) return openSet.v;
+  const lv = stats().level, done = new Set();
+  Object.values(S.logs || {}).forEach(l => Object.keys((l && l.ex) || {}).forEach(k => { if ((l.ex[k] || []).some(x => x.d)) done.add(k); }));
+  openSet.k = key; openSet.v = new Set(Object.keys(EX).filter(k => lv >= UNLOCK[lvOf(k)] || PLAN_EX.has(k) || done.has(k)));
+  return openSet.v;
+}
+const isOpenEx = k => !EX[k] || openSet().has(k);
+const lockRank = k => rankOf(UNLOCK[lvOf(k)]);
+const lockChip = k => `<i class="lock">${ic('lock')}${L2('رتبة', 'Rank')} <b class="ltr">${lockRank(k)[1]}</b></i>`;
 let libTab = 'legs';
 function mLibrary() {   // all exercises, one muscle group per tab
   const g = MUSCLES.find(x => x[0] === libTab) || MUSCLES[0];
-  return segs('libtabs', g[0], MUSCLES.map(([v, l]) => [v, l])) + `<div class="card flush">${byLevel(g[2].filter(k => EX[k])).map(k => `<button class="exrow" data-go="exi:${k}">
-    <img loading="lazy" decoding="async" src="${img(EX[k].img)}" alt=""><div class="n"><b>${EX[k].name}</b><span>${EX[k].ar}</span>${lvChip(k)}</div><span class="muted">${ic('chev')}</span></button>`).join('')}</div>`;
+  return segs('libtabs', g[0], MUSCLES.map(([v, l]) => [v, l])) + `<div class="card flush">${byLevel(g[2].filter(k => EX[k])).map(k => `<button class="exrow${isOpenEx(k) ? '' : ' locked'}" data-go="exi:${k}">
+    <img loading="lazy" decoding="async" src="${img(EX[k].img)}" alt=""><div class="n"><b>${EX[k].name}</b><span>${EX[k].ar}</span><span class="lvrow">${lvChip(k)}${isOpenEx(k) ? '' : lockChip(k)}${lastPill(k)}</span></div><span class="muted">${ic('chev')}</span></button>`).join('')}</div>
+    <p class="small lvnote">${L2('المستوى محسوب من الحاجات اللي بتصعّب التمرين حسب الأبحاث: أوزان حرة، أكتر من مفصل، توازن على ناحية، ووزن جسمك (ACSM 2009 و Behm & Anderson 2006)، ومعاها تقييم قاعدة بيانات free-exercise-db. المتوسط بيفتح في رتبة D والمتقدم في رتبة C. تمارين برنامجك مفتوحة دايمًا.',
+      'Levels count what research says makes an exercise harder: free weights, more than one joint, balance on one side, and your body weight (ACSM 2009, Behm & Anderson 2006), plus the free-exercise-db rating. Intermediate opens at rank D, advanced at rank C. Exercises in your program are always open.')}</p>`;
 }
 function mLook() {
   return `<div class="card">
@@ -2191,12 +2241,14 @@ BIND.edit = () => {
 };
 function vExi(k) {
   const e = exInfo(k), back = `<button class="back" data-go="${exiFrom}">${ic('back')}رجوع</button>`;
-  if (!EX[k]) return back + media(null, esc(e.name), e.ar, 'big') + (strengthCard(k) || '<p class="small center">لسه مفيش جلسات</p>');   // your own exercise
+  if (!EX[k]) return back + media(null, esc(e.name), e.ar, 'big') + lastLine(k) + (strengthCard(k) || '<p class="small center">لسه مفيش جلسات</p>');   // your own exercise
   return `${back}
     ${media(e.img, e.name, e.ar + ' • ' + e.machine, 'big').replace('<span class="chip glass cap">', lvChip(k) + '<span class="chip glass cap">')}
+    ${lastLine(k)}
     ${strengthCard(k)}
     <div class="tiles" style="grid-template-columns:1fr 1fr"><div class="tile"><b>${nr(e.sets)}</b><span>مجموعات</span></div><div class="tile"><b>${nr(e.rest)}</b><span>راحة</span></div></div>
-    <div class="card"><div class="small">${e.muscles}</div><ol class="steps-ol">${e.steps.map(x => `<li>${nr(x)}</li>`).join('')}</ol>
+    ${isOpenEx(k) ? '' : `<div class="callout lockcall">${ic('lock')}<span>${L2(`مقفول لحد رتبة ${lockRank(k)[1]} (مستوى ${UNLOCK[lvOf(k)]}). ابني الأساس بتمارين أسهل الأول، وهو هيفتح لوحده.`, `Locked until rank ${lockRank(k)[1]} (level ${UNLOCK[lvOf(k)]}). Build the base with easier exercises first; it opens by itself.`)}</span></div>`}
+    <div class="card"><div class="lvwhy">${lvChip(k)}<span>${lvWhy(k)}</span></div><div class="small">${e.muscles}</div><ol class="steps-ol">${e.steps.map(x => `<li>${nr(x)}</li>`).join('')}</ol>
     <h3 style="color:var(--bad)">تجنّب</h3><ul class="steps-ol">${e.avoid.map(x => `<li>${x}</li>`).join('')}</ul>
     ${e.neck ? `<div class="callout">${ic('shield')}<span>${e.neck}</span></div>` : ''}
     ${ALT[k] ? `<button class="act wide" data-go="exi:${ALT[k]}">${ic('swap')}<span>البديل<small class="ltr">${EX[ALT[k]].name}</small></span></button>` : ''}</div>`;
@@ -2479,7 +2531,7 @@ function notifCard() {
     <button class="tlink muted" id="nOff" style="width:100%;justify-content:center">${ic('x')}وقّف كل الإشعارات</button>
     <div class="small ltr" id="nStatus" style="text-align:center;font-size:11.5px"></div></div></details></div>`;
 }
-const APP_VERSION = '2026.12.02-m';
+const APP_VERSION = '2026.12.02-n';
 // send a short error report to the push server (no personal data), so problems on the phone can be found
 function report(step, e, info = '') {
   if (!self.PUSH_URL) return;
