@@ -1,7 +1,7 @@
 /* Offline support + speed: everything is saved on the phone and opens from there instantly.
    Each new version (new CACHE name) downloads the whole app fresh in the background,
    then takes over on the next open. */
-const CACHE = 'gym-v34';
+const CACHE = 'gym-v35';
 importScripts('data.js', 'config.js');
 // warm-up, cool-down and treadmill pictures (start + end), plus every exercise in the library
 const IMGS = new Set();

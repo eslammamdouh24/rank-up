@@ -376,7 +376,8 @@ function viewPhoto(id) {
 // XP is recalculated from your real data, so undoing a set also removes its XP.
 const XP = { set: 10, step: 20, full: 100, smart: 60, walk: 30, weight: 10, meas: 50, report: 30, pr: 25, photo: 20, protein: 20, water: 10 };
 const RANKS = [[1, 'E', 'مبتدئ', '#5a6288', '#eef0ff'], [5, 'D', 'متدرب', '#35d49a', '#04130c'], [10, 'C', 'ثابت', '#4fb3ff', '#03101d'],
-  [15, 'B', 'قوي', '#9d7bff', '#0b0722'], [20, 'A', 'وحش', '#ffb43d', '#1d1200'], [27, 'S', 'أسطورة', '#ff4d6d', '#1f0509']];
+  [15, 'B', 'قوي', '#9d7bff', '#0b0722'], [20, 'A', 'وحش', '#ffb43d', '#1d1200'], [27, 'S', 'أسطورة', '#ff4d6d', '#1f0509'],
+  [35, 'SS', 'خارق', '#d84dff', '#1a0420'], [45, 'SSS', 'ملك', '#ffd43a', '#1d1400']];
 const TROPHIES = [
   ['first', '🥇', 'أول خطوة', 'أول تمرين', s => s.workouts >= 1],
   ['full1', '✅', 'تمرين كامل', 'من الإحماء للتبريد', s => s.full >= 1],
@@ -483,7 +484,44 @@ function statsRaw() {
   return Object.assign(g, { xp, prs, workouts, full, smart, walks, reports, fullWeeks, photos, proteinDays, streak, bestStreak, wBest, latest,
     meas: S.meas.length, lost: latest != null && sw != null ? sw - latest : 0, rank: rankOf(lv.level) }, lv);
 }
-const rankBadge = (r, cls = '') => `<div class="rank ${cls}" style="--c1:${r[3]};--c2:${r[4]}">${r[1]}</div>`;
+const rankBadge = (r, cls = '') => `<div class="rank ${cls}" style="--c1:${r[3]};--c2:${r[4]}"><span style="font-size:${[1, 1, .68, .5][r[1].length]}em">${r[1]}</span></div>`;
+const rankIx = r => Math.max(0, RANKS.findIndex(x => x[1] === r[1]));
+// an original anime-style shadow hero that evolves with your rank (0 = E ... 7 = SSS)
+function heroSVG(lv, c) {
+  const P = (d, cls, extra = '') => `<path class="${cls}" d="${d}"${extra}/>`;
+  const SH = 'M0 240 L4 224 C10 205 27 195 50 189 C63 186 74 181 84 176 L100 196 L116 176 C126 181 137 186 150 189 C173 195 190 205 196 224 L200 240 Z';
+  const HOODB = 'M68 186 C68 168 83 160 100 162 C117 160 132 168 132 186 C121 179 111 177 100 177 C89 177 79 179 68 186 Z';
+  const NECK = 'M87 138 L86 172 Q100 184 114 172 L113 138 Z';
+  const FACE = 'M70 90 C70 58 130 58 130 90 L129 114 C127 131 118 145 104 155 Q100 158 96 155 C82 145 73 131 71 114 Z';
+  const HAIR = 'M68 122 L60 106 L48 103 L58 93 L45 80 L62 77 L55 58 L74 64 L75 41 L92 54 L99 28 L111 51 L125 33 L127 57 L146 48 L140 69 L160 68 L146 83 L161 92 L146 98 L153 113 L137 107 L133 124 L130 101 L126 90 L121 113 L114 92 L108 105 L102 88 L96 114 L90 92 L84 106 L79 91 L74 109 L71 96 Z';
+  const HOOD = 'M54 190 C42 150 46 96 64 70 C80 48 120 48 136 70 C154 96 158 150 146 190 C132 180 116 174 100 174 C84 174 68 180 54 190 Z M73 94 C73 78 127 78 127 94 L126 118 C124 134 115 147 100 156 C85 147 76 134 74 118 Z';
+  const hood = lv === 0, k = Math.min(lv, 7);
+  const sil = hood ? [SH, HOOD] : [SH, HOODB, NECK, FACE, HAIR];
+  // aura: flame tongues behind the hero, bigger with every rank
+  const FL = 'M0 240 C2 214 10 200 20 196 C14 186 18 176 26 172 C22 160 30 150 38 148 C34 136 42 124 50 122 C46 108 52 96 60 92 C56 78 64 64 72 62 C70 48 80 38 88 36 C88 24 96 14 100 2 C104 14 112 24 112 36 C120 38 130 48 128 62 C136 64 144 78 140 92 C148 96 154 108 150 122 C158 124 166 136 162 148 C170 150 178 160 174 172 C182 176 186 186 180 196 C190 200 198 214 200 240 Z';
+  const fl = (sc, sy, cls, fill, o) => `<g transform="translate(100 240) scale(${sc} ${sy}) translate(-100 -240)"><path d="${FL}" class="${cls}" fill="${fill}" opacity="${o}"/></g>`;
+  const u = heroSVG.n = (heroSVG.n || 0) + 1;
+  const defs = `<defs><linearGradient id="hfl${u}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${c}" stop-opacity="0"/><stop offset=".35" stop-color="${c}" stop-opacity=".85"/><stop offset=".75" stop-color="${c}" stop-opacity=".55"/><stop offset="1" stop-color="${c}" stop-opacity=".15"/></linearGradient>
+    <linearGradient id="hfh${u}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".4" stop-color="#fff" stop-opacity=".8"/><stop offset="1" stop-color="${c}" stop-opacity="0"/></linearGradient>
+    <filter id="hb${u}" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="2.4"/></filter>
+    <filter id="hg${u}" x="-100%" y="-300%" width="300%" height="700%"><feGaussianBlur stdDeviation="1.3" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>`;
+  const a = .78 + k * .06;   // the aura grows with your rank
+  const aura = k >= 2 ? `<g class="h-aura" filter="url(#hb${u})">${fl(a + .14, a + .1, 'f1', `url(#hfl${u})`, .45)}${fl(a, a, 'f2', `url(#hfl${u})`, .8)}${fl(a - .2, a - .12, 'f3', `url(#hfh${u})`, .25 + k * .05)}</g>`
+    : k === 1 ? `<g class="h-aura" filter="url(#hb${u})">${fl(.8, .72, 'f2', `url(#hfl${u})`, .35)}</g>` : '';
+  const rim = `<g class="h-rim" transform="translate(2.6 -2.2)">${sil.map(d => P(d, '', hood ? ' fill-rule="evenodd"' : '')).join('')}</g>`;
+  const body = hood
+    ? `${P(SH, 'h-sh')}${P(HOOD, 'h-hood', ' fill-rule="evenodd"')}${P('M73 94 C73 78 127 78 127 94 L126 118 C124 134 115 147 100 156 C85 147 76 134 74 118 Z', 'h-face')}
+       <path class="h-shade" d="M73 94 C73 78 127 78 127 94 L127 106 C112 98 88 98 73 106 Z"/>${P('M76 100 C82 92 118 92 124 100 L120 109 L114 100 L108 112 L102 99 L96 113 L90 100 L84 111 L80 101 Z', 'h-hair')}`
+    : `${P(SH, 'h-sh')}<path class="h-in" d="M84 177 L100 195 L116 177 L112 175 L100 187 L88 175 Z"/><path class="h-line h-zip" d="M84 177 L74 240 M116 177 L126 240 M100 196 L100 240"/>${P(HOODB, 'h-hood')}${P(NECK, 'h-neck')}<path class="h-nsh" d="M87 138 L113 138 L113 152 Q100 160 87 152 Z"/>
+       ${P(FACE, 'h-face')}<path class="h-shade" d="M70 90 C70 72 86 64 98 63 L96 155 C82 145 73 131 71 114 Z"/>
+       <path class="h-line" d="M101 124 L98.5 132 L102 132.5"/><path class="h-line" d="M95 142 Q100 144 106 141"/>
+       <path class="h-brow" d="M75 107 L95 110.5 L94 113.5 L76 110.5 Z"/><path class="h-brow" d="M125 107 L105 110.5 L106 113.5 L124 110.5 Z"/>
+       ${P(HAIR, 'h-hair')}<g class="h-strand"><path d="M92 54 L95 74 L90 60"/><path d="M111 51 L108 72 L114 58"/><path d="M127 57 L120 76 L128 66"/><path d="M75 41 L84 68 L78 56"/><path d="M146 48 L132 74"/></g>`;
+  const eyes = `<g class="h-eyes" filter="url(#hg${u})" style="opacity:${hood ? .8 : 1}"><path d="M76 118 Q86 111 96.5 113 L95.5 118.5 Q86 119.8 78.5 121.2 Z"/><path d="M124 118 Q114 111 103.5 113 L104.5 118.5 Q114 119.8 121.5 121.2 Z"/>
+    <path class="h-core" d="M82 117.5 Q88.5 114 94.5 115.2 M118 117.5 Q111.5 114 105.5 115.2"/></g>`;
+  return `<svg class="hero-svg h${k}" viewBox="0 0 200 240" style="--rc:${c}" aria-hidden="true">${defs}${aura}${rim}${body}${eyes}</svg>`;
+}
+
 function playerBar(s) {
   const best = Math.max(s.streak, ...PROGRAMS.filter(p => isActive(p.id)).map(p => s.prog[p.id].streak));
   return `<button class="player" data-go="trophies">${rankBadge(s.rank)}<div class="pinfo">
@@ -505,7 +543,7 @@ function award() {
   S.lastXP = s.xp;
   if (s.level > S.seenLevel) {
     const r = rankOf(s.level), old = rankOf(S.seenLevel);
-    QUEUE.push(r[1] !== old[1] ? { badge: r, t: L2('رتبة جديدة!', 'NEW RANK'), sub: `${L2('رتبة', 'Rank')} ${r[1]} • ${r[2]}` } : { lv: 1, from: S.seenLevel, to: s.level, t: '<span class="ltr">LEVEL UP</span>', sub: L2('بقيت أقوى • مستوى ', 'You got stronger • Level ') + s.level });
+    QUEUE.push(r[1] !== old[1] ? { badge: r, t: L2('رتبة جديدة!', 'NEW RANK'), sub: `${L2('رتبة', 'Rank')} ${r[1]} • ${r[2]} • ${L2('بطلك اتطوّر!', 'your hero evolved!')}` } : { lv: 1, from: S.seenLevel, to: s.level, t: '<span class="ltr">LEVEL UP</span>', sub: L2('بقيت أقوى • مستوى ', 'You got stronger • Level ') + s.level });
     const opened = Object.keys(EX).filter(k => UNLOCK[lvOf(k)] > S.seenLevel && UNLOCK[lvOf(k)] <= s.level && !PLAN_EX.has(k));
     if (opened.length) QUEUE.push({ ico: 'unlock', t: L2('تمارين جديدة اتفتحت!', 'New exercises unlocked!'), sub: `<span class="ltr" style="white-space:normal;display:inline-block">${opened.slice(0, 4).map(k => EX[k].name).join(' • ')}${opened.length > 4 ? ' +' + (opened.length - 4) : ''}</span>` });
     S.seenLevel = s.level;
@@ -535,7 +573,7 @@ function showQueue() {
   const big = items.some(x => x.lv || x.badge);
   m.className = 'modal' + (big ? ' scene' : '');
   const fx = `<i class="pillar"></i>${RUNES}`;
-  const top = q.badge ? `<div class="lvup" style="--rc:${q.badge[3]}">${fx}${rankBadge(q.badge, 'big')}</div>` : q.lv ? `<div class="lvup">${fx}<div class="lvnum ltr"><small>LV</small><b>${q.from != null ? q.from : q.to}</b></div></div>` : q.ico ? `<div class="memo hi">${ic(q.ico)}</div>` : `<div class="memo">${q.e || ''}</div>`;
+  const top = q.badge ? `<div class="lvup heroup" style="--rc:${q.badge[3]}">${fx}<span class="hu-hero">${heroSVG(rankIx(q.badge), q.badge[3])}</span><span class="hu-badge">${rankBadge(q.badge, 'sm')}</span></div>` : q.lv ? `<div class="lvup">${fx}<div class="lvnum ltr"><small>LV</small><b>${q.from != null ? q.from : q.to}</b></div></div>` : q.ico ? `<div class="memo hi">${ic(q.ico)}</div>` : `<div class="memo">${q.e || ''}</div>`;
   const body = items.length === 1 ? `<div class="mtt">${q.t}</div><div class="mss">${q.sub}</div>`
     : `<div class="mtt">${items.length} حاجات جديدة</div><div class="mlist">${items.map(x => `<div class="mli">${x.ico ? ic(x.ico) : ic('up')}<span><b>${x.t}</b><small>${x.sub}</small></span></div>`).join('')}</div>`;
   m.innerHTML = `${big ? bolts(3) : ''}<div class="mbox ${big ? 'big' : ''}">${top}${body}<button class="btn">تمام</button></div>`;
@@ -1268,7 +1306,7 @@ function vToday() {
   const shb = shields().bal;
   const power = s.level * 100 + attrs(s).reduce((a, x) => a + x[2].l, 0) * 25;
   let h = `<div class="stage" style="--rc:${s.rank[3]}">
-    <button class="st-crest" data-go="trophies" aria-label="الرحلة">${BOLT1}<span class="st-plat">${RUNES}</span>${[0, 1, 2, 3, 4, 5].map(k => `<i class="st-mote" style="--k:${k}"></i>`).join('')}<span class="st-float">${rankBadge(s.rank, 'stg')}</span></button>
+    <button class="st-crest st-hero" data-go="trophies" aria-label="الرحلة">${BOLT1}${heroSVG(rankIx(s.rank), s.rank[3])}${[0, 1, 2, 3, 4, 5].map(k => `<i class="st-mote" style="--k:${k}"></i>`).join('')}<span class="st-badge">${rankBadge(s.rank, 'xs')}</span></button>
     <div class="st-info"><span class="st-title">${playerTitle()}</span>
       <b class="st-lv ltr"><small>LV</small>${s.level}</b>
       <span class="st-cp">${ic('bolt')}${L2('القوة', 'Power')} <b class="ltr" data-k="cp" data-count="${power}">${power}</b></span>
@@ -1454,16 +1492,19 @@ function vJourney(sub) {
   if (sub === 'stats') return back('قدراتك') + `<div class="card attrs">${attrs(s).map(([n, i, a]) => `<div class="attr"><span class="ai">${ic(i)}</span><b>${n}</b>
     <div class="abar"><i data-w="${Math.round(a.f * 100)}" style="width:0"></i></div><span class="alv">LV <span data-count="${a.l}">0</span></span></div>`).join('')}</div>
     <p class="small center">بتزيد من اللي بتعمله بجد: التمرين والمشي والأكل والنوم والرقبة.</p>`;
-  if (sub === 'ranks') return back('الرتب') + `<div class="card"><div class="ranks">${RANKS.map(r => `<div>${rankBadge(r, 'sm' + (r[1] === s.rank[1] ? ' cur' : ''))}<span>${r[2]}</span><small>LV ${r[0]}</small></div>`).join('')}</div></div>`;
+  if (sub === 'ranks') return back('الرتب') + `<p class="small" style="margin-top:-4px">${L2('بطلك بيتطوّر مع كل رتبة. اتمرّن عشان تفتح الشكل الجاي.', 'Your hero evolves with every rank. Train to unlock the next form.')}</p><div class="rgal">${RANKS.map((r, j) => {
+    const got = s.level >= r[0], cur = r[1] === s.rank[1];
+    return `<div class="rg ${got ? 'got' : 'lock'} ${cur ? 'cur' : ''}" style="--rc:${r[3]}"><div class="rg-pic">${heroSVG(j, r[3])}${got ? '' : `<span class="rg-lock">${ic('lock')}</span>`}</div>
+      <div class="rg-t">${rankBadge(r, 'xs')}<span><b>${r[2]}</b><small class="ltr">LV ${r[0]}</small></span></div></div>`; }).join('')}</div>`;
   if (sub === 'xp') return back('إزاي تجمع XP') + `<div class="card">${[['كل مجموعة', 10], ['الإحماء • المشي • الإطالات', 20], ['تمرين كامل', 100], ['رقم قياسي', 25],
     ['روتين الرقبة أو الضهر', 50], ['كل استراحة وضعية (لحد 3 في اليوم)', 10], ['مجموعة تسخين', 5], ['نوم 7 ساعات', 15], ['يوم اتحسب في برنامج', 30], ['يوم مثالي', 20], ['هزيمة زعيم الأسبوع', 150], [L2('صندوق المكافأة (كل مهام اليوم)', 'Reward chest (all daily quests)'), 50], ['يوم 7,000 خطوة', 15], ['أي نشاط: كل 3 دقايق', 2],
     ['تسجيل الوزن', 10], ['هدف البروتين', 20], ['هدف المية', 10], ['المقاسات', 50], ['صورة تقدّم', 20], ['رسالة الأسبوع', 30]].map(([a, b]) => `<div class="xprow"><span>${a}</span><b>+${b}</b></div>`).join('')}</div>`;
   const act = activePrograms().length, top = attrs(s).reduce((a, x) => x[2].l > a[2].l ? x : a);
-  const lastP = (S.photos || []).slice(-1)[0], at = attrs(s), cls = CLASSES()[Math.max(0, at.findIndex(x => x[0] === top[0]))], power = s.level * 100 + at.reduce((a, x) => a + x[2].l, 0) * 25;
+  const at = attrs(s), cls = CLASSES()[Math.max(0, at.findIndex(x => x[0] === top[0]))], power = s.level * 100 + at.reduce((a, x) => a + x[2].l, 0) * 25;
   const nm = (S.profile && S.profile.name) || s.rank[2];
   return header('الرحلة') + `<div class="hcard" style="--rc:${s.rank[3]}"><span class="kick">HERO CARD</span>
-    <div class="hc-portrait ${lastP ? 'photo' : ''}">${lastP ? `<img class="hc-img" data-pid="${lastP.id}" alt="">` : `<span class="st-plat">${RUNES}</span>${[0, 1, 2, 3, 4, 5].map(k => `<i class="st-mote" style="--k:${k}"></i>`).join('')}<span class="st-float">${rankBadge(s.rank, 'big')}</span>`}
-      ${BOLT1}${lastP ? `<span class="hc-badge">${rankBadge(s.rank, 'sm')}</span>` : `<button class="hc-add" data-go="progress" data-ptab="photos">${ic('camera')}${L2('حط صورتك هنا', 'Add your photo')}</button>`}</div>
+    <div class="hc-portrait hc-hero">${BOLT1}${heroSVG(rankIx(s.rank), s.rank[3])}${[0, 1, 2, 3, 4, 5].map(k => `<i class="st-mote" style="--k:${k}"></i>`).join('')}
+      <span class="hc-badge">${rankBadge(s.rank, 'sm')}</span><span class="hc-rname">${s.rank[2]}</span></div>
     <div class="hc-name"><b>${esc(nm)}</b><span>«${playerTitle()}»</span></div>
     <div class="hc-stats"><span><small>RANK</small><b style="color:${s.rank[3]}">${s.rank[1]}</b></span><span><small>LEVEL</small><b data-k="lv" data-count="${s.level}">0</b></span><span><small>STREAK</small><b>${s.streak}</b></span></div>
     <div class="xpbar"><i data-w="${Math.round(s.into / s.need * 100)}" style="width:0"></i></div>
@@ -1627,7 +1668,7 @@ function pStrength() {
       <span class="stc">${kgs.length >= 2 ? lineChart(kgs, 40, true) : ''}</span></button>`;
   }).join('');
 }
-const EXR = [['E', 0, '#7a84a8'], ['D', 1.1, '#35d49a'], ['C', 1.25, '#4fb3ff'], ['B', 1.5, '#9d7bff'], ['A', 1.75, '#ffb43d'], ['S', 2, '#ff4d6d']];
+const EXR = [['E', 0, '#7a84a8'], ['D', 1.1, '#35d49a'], ['C', 1.25, '#4fb3ff'], ['B', 1.5, '#9d7bff'], ['A', 1.75, '#ffb43d'], ['S', 2, '#ff4d6d'], ['SS', 2.5, '#d84dff'], ['SSS', 3, '#ffd43a']];
 function exRank(k) {
   const m = memo(); m.xr = m.xr || {}; if (k in m.xr) return m.xr[k];
   const hs = exHistory(k).filter(x => x.kg != null && x.kg > 0); let res = null;
@@ -1639,12 +1680,12 @@ function exRank(k) {
   }
   return (m.xr[k] = res);
 }
-const xrHex = (L, c, cls = '') => `<i class="xrhex ${cls}" style="--c:${c}"><b>${L}</b></i>`;
+const xrHex = (L, c, cls = '') => `<i class="xrhex ${cls}" style="--c:${c}"><b style="font-size:${[1, 1, .72, .55][L.length]}em">${L}</b></i>`;
 const xrChip = k => { const r = exRank(k); return r ? `<i class="xrchip" style="--c:${r.r[2]}">${xrHex(r.r[0], r.r[2], 'xs')}${L2('رتبتك', 'Rank')}</i>` : ''; };
 function exRankCard(k) {
   const r = exRank(k); if (!r) return '';
   return `<div class="exrank" style="--c:${r.r[2]}">${xrHex(r.r[0], r.r[2], 'lg')}<div class="xr-t"><small>${L2('رتبتك في التمرين ده', 'Your rank on this exercise')}</small>
-    <b>${r.next ? L2(`الرتبة ${r.next.r[0]} عند <span class="ltr">${fmt(r.next.kg)} kg</span>`, `Rank ${r.next.r[0]} at <span class="ltr">${fmt(r.next.kg)} kg</span>`) : L2('أعلى رتبة! S', 'Top rank! S')}</b>
+    <b>${r.next ? L2(`الرتبة ${r.next.r[0]} عند <span class="ltr">${fmt(r.next.kg)} kg</span>`, `Rank ${r.next.r[0]} at <span class="ltr">${fmt(r.next.kg)} kg</span>`) : L2('أعلى رتبة! SSS', 'Top rank! SSS')}</b>
     <div class="xr-bar"><i style="width:${r.pct}%"></i></div><span class="ltr">${L2('أحسن وزن', 'Best')} ${fmt(r.best)} kg • ${L2('البداية', 'Start')} ${fmt(r.base)} kg</span></div>
     <div class="xr-row">${EXR.map((x, j) => xrHex(x[0], x[2], j === r.i ? 'cur' : j < r.i ? 'on' : '')).join('')}</div></div>`;
 }
@@ -2677,7 +2718,7 @@ function notifCard() {
     <button class="tlink muted" id="nOff" style="width:100%;justify-content:center">${ic('x')}وقّف كل الإشعارات</button>
     <div class="small ltr" id="nStatus" style="text-align:center;font-size:11.5px"></div></div></details></div>`;
 }
-const APP_VERSION = '2026.12.02-p';
+const APP_VERSION = '2026.12.02-q';
 // send a short error report to the push server (no personal data), so problems on the phone can be found
 function report(step, e, info = '') {
   if (!self.PUSH_URL) return;
