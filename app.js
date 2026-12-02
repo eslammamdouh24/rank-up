@@ -584,6 +584,16 @@ const TAB_OF = { flow: 'today', workout: 'today', play: 'today', prog: 'trophies
 let exiFrom = 'me';
 let route = 'today';
 const scrollMem = {};
+// iPhone home-screen apps can report a screen shorter than it is (by the home-bar strip), which lifts the
+// bottom bar. Size the app to the real screen instead.
+function fitShell() {
+  const standalone = navigator.standalone || matchMedia('(display-mode: standalone)').matches;
+  const portrait = matchMedia('(orientation: portrait)').matches;
+  const real = standalone && /iPhone|iPod/.test(navigator.userAgent) ? (portrait ? screen.height : screen.width) : 0;
+  document.documentElement.style.setProperty('--appH', Math.max(innerHeight, document.documentElement.clientHeight, real) + 'px');
+}
+fitShell();
+addEventListener('resize', fitShell); addEventListener('orientationchange', () => setTimeout(fitShell, 300));
 // the content area scrolls, not the page (so the bottom bar can never move on iPhone)
 const SC = () => document.getElementById('sc') || document.scrollingElement;
 function scrollTop(y) { SC().scrollTop = y; }
@@ -613,12 +623,16 @@ function go(r, opt = {}) {
   const kind = motionKind(route, r);
   route = r; stopTimers(); render();
   scrollTop(opt.top || r.startsWith('flow') ? 0 : (scrollMem[r] || 0));
-  enterAnim(kind);
+  enterAnim(opt.swipe ? 'swipe' : kind);
 }
 // the new screen's blocks come in one after another (forward from the reading side, back from the other, tabs rise)
 function enterAnim(kind) {
   if (!kind) return;
   const app = $('#app');
+  if (kind === 'swipe') {   // after a back swipe: the previous screen slides in from behind, like iPhone
+    if (!RM.matches) app.animate([{ transform: `translateX(${(document.documentElement.dir === 'rtl' ? 1 : -1) * 28}%)`, opacity: .5 }, { transform: 'none', opacity: 1 }], { duration: 300, easing: 'cubic-bezier(.2,.8,.2,1)' });
+    return;
+  }
   if (RM.matches) { app.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 160 }); return; }
   const sx = document.documentElement.dir === 'rtl' ? -1 : 1;
   const from = kind === 'fwd' ? `translateX(${44 * sx}px)` : kind === 'back' ? `translateX(${-44 * sx}px)` : kind === 'tab' ? 'translateY(28px) scale(.94)' : 'translateY(8px)';
@@ -639,6 +653,54 @@ addEventListener('resize', () => { moveInd.hid = true; moveInd(); placePills(); 
 // while typing, hide the bottom bar (iPhone would push it up over the keyboard)
 addEventListener('focusin', e => { if (/INPUT|TEXTAREA|SELECT/.test(e.target.tagName) && !/checkbox|radio|range|file/.test(e.target.type)) document.body.classList.add('kb'); });
 addEventListener('focusout', () => setTimeout(() => { if (!/INPUT|TEXTAREA|SELECT/.test((document.activeElement || {}).tagName || '')) document.body.classList.remove('kb'); }, 50));
+// back swipe: drag from the leading edge (right in Arabic, left in English); the page follows your finger
+function backTarget() {
+  if ($('.sheet-bg, .cfm, .modal, #splash')) return null;
+  const [n, a] = route.split(':');
+  if (n === 'play') return null;
+  if (n === 'flow') return +a > 0 ? 'flow:' + (+a - 1) : null;   // in the workout: one step back
+  const b = $('#app .back[data-go]');
+  return b ? b.dataset.go : null;
+}
+let sw = null;
+const isRTL = () => document.documentElement.dir === 'rtl';
+document.addEventListener('touchstart', e => {
+  sw = null;
+  if (e.touches.length !== 1) return;
+  const t = e.touches[0], fromEdge = isRTL() ? innerWidth - t.clientX : t.clientX;
+  if (fromEdge > 30) return;
+  const to = backTarget(); if (!to) return;
+  sw = { x0: t.clientX, y0: t.clientY, to, dx: 0, lock: null, t0: Date.now(), last: t.clientX, lt: Date.now(), v: 0 };
+}, { passive: true });
+document.addEventListener('touchmove', e => {
+  if (!sw) return;
+  const t = e.touches[0], dir = isRTL() ? -1 : 1, dx = (t.clientX - sw.x0) * dir, dy = t.clientY - sw.y0;
+  if (sw.lock == null) {
+    if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return;
+    if (!(dx > 0 && Math.abs(dx) > Math.abs(dy) * 1.2)) { sw = null; return; }   // it's a scroll, not a swipe
+    sw.lock = true; document.body.classList.add('swiping');
+  }
+  e.preventDefault();
+  const now = Date.now(); sw.v = ((t.clientX - sw.last) * dir) / Math.max(1, now - sw.lt); sw.last = t.clientX; sw.lt = now;
+  sw.dx = Math.max(0, dx);
+  const app = $('#app'); app.style.transition = 'none'; app.style.transform = `translateX(${sw.dx * dir}px)`;
+  document.body.style.setProperty('--swp', (1 - Math.min(1, sw.dx / innerWidth)).toFixed(3));
+}, { passive: false });
+function endSwipe(cancel) {
+  if (!sw || !sw.lock) { sw = null; return; }
+  const s = sw, app = $('#app'), W = innerWidth, dir = isRTL() ? -1 : 1; sw = null;
+  const done = !cancel && (s.dx > W * .35 || (s.v > .35 && s.dx > 30));
+  app.style.transition = `transform ${done ? .22 : .3}s cubic-bezier(.2,.8,.2,1)`;
+  app.style.transform = done ? `translateX(${dir * W}px)` : 'translateX(0)';
+  if (done) buzz(8);
+  setTimeout(() => {
+    document.body.classList.remove('swiping'); document.body.style.removeProperty('--swp');
+    app.style.transition = ''; app.style.transform = '';
+    if (done) go(s.to, { swipe: true });
+  }, done ? 220 : 300);
+}
+document.addEventListener('touchend', () => endSwipe(false), { passive: true });
+document.addEventListener('touchcancel', () => endSwipe(true), { passive: true });
 // tab pills slide from the old choice to the new one
 function placePills(from) {
   $$('#app .seg').forEach(sg => {
@@ -2417,7 +2479,7 @@ function notifCard() {
     <button class="tlink muted" id="nOff" style="width:100%;justify-content:center">${ic('x')}وقّف كل الإشعارات</button>
     <div class="small ltr" id="nStatus" style="text-align:center;font-size:11.5px"></div></div></details></div>`;
 }
-const APP_VERSION = '2026.12.02-j';
+const APP_VERSION = '2026.12.02-k';
 // send a short error report to the push server (no personal data), so problems on the phone can be found
 function report(step, e, info = '') {
   if (!self.PUSH_URL) return;

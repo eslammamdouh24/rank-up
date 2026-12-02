@@ -1085,6 +1085,13 @@ nav { position:relative !important; left:auto !important; right:auto !important;
 nav .wrap { padding-bottom:max(8px, calc(env(safe-area-inset-bottom) - 8px)) !important; }
 #app { padding-bottom:28px !important; }
 body.focus #app { padding-bottom:calc(env(safe-area-inset-bottom) + 24px) !important; }
+/* back swipe: the page casts a shadow on what's behind it */
+body.swiping #sc { background:color-mix(in srgb, #000 calc(var(--swp, 1) * 35%), var(--bg)); }
+body.swiping #app { box-shadow:0 0 40px rgba(0,0,0,.55); background:var(--bg); will-change:transform; }
+body.swiping #app * { pointer-events:none; }
+/* full real screen height (see fitShell) for the app and every full-screen layer */
+body { top:0; left:0; right:0; bottom:auto; height:var(--appH, 100%); }
+.sheet-bg, .modal, .cfm, #splash { bottom:auto; height:var(--appH, 100%); }
 </style>
 </head>
 <body>
