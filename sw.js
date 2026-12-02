@@ -1,7 +1,7 @@
 /* Offline support + speed: everything is saved on the phone and opens from there instantly.
    Each new version (new CACHE name) downloads the whole app fresh in the background,
    then takes over on the next open. */
-const CACHE = 'gym-v35';
+const CACHE = 'gym-v36';
 importScripts('data.js', 'config.js');
 // warm-up, cool-down and treadmill pictures (start + end), plus every exercise in the library
 const IMGS = new Set();
@@ -13,7 +13,7 @@ const IMGS = new Set();
 Object.values(DATA.EX).forEach(e => { IMGS.add(e.img + '_0.webp'); IMGS.add(e.img + '_1.webp'); });
 IMGS.add('chin_tuck_0.svg'); IMGS.add('chin_tuck_1.svg'); IMGS.add('wall_angel_0.svg'); IMGS.add('wall_angel_1.svg');
 const ASSETS = ['./', 'index.html', 'app.js', 'data.js', 'config.js', 'i18n.js', 'fonts/readex-arabic.woff2', 'fonts/readex-latin.woff2', 'fonts/readex-latin-ext.woff2', 'manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png',
-  ...[...IMGS].map(n => 'img/' + n)];
+  ...[...IMGS].map(n => 'img/' + n), ...[0, 1, 2, 3, 4, 5, 6, 7].map(k => `img/hero/${k}.webp`)];
 
 self.addEventListener('install', e => {
   e.waitUntil((async () => {
