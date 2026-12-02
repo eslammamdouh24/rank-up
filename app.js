@@ -587,7 +587,7 @@ const scrollMem = {};
 $('nav .wrap').insertAdjacentHTML('afterbegin', '<i class="ind" aria-hidden="true"></i>');
 $$('nav button').forEach(b => {
   const [i, l] = NAV[b.dataset.tab]; b.innerHTML = ic(i) + l;
-  b.addEventListener('click', () => { go(b.dataset.tab, { top: route === b.dataset.tab }); const sv = b.querySelector('svg'); if (sv && !RM.matches) sv.animate([{ transform: 'translateY(0) scale(1)' }, { transform: 'translateY(-7px) scale(1.18)' }, { transform: 'translateY(0) scale(1)' }], { duration: 420, easing: 'cubic-bezier(.34,1.45,.64,1)' }); });   // tap the open tab again = back to top
+  b.addEventListener('click', () => go(b.dataset.tab, { top: route === b.dataset.tab }));   // tap the open tab again = back to top
 });
 const RM = matchMedia('(prefers-reduced-motion: reduce)');
 // how deep a screen sits: tabs 0, their pages 1, details 2, the workout player 3 (decides which way the screen slides)
@@ -633,6 +633,9 @@ function moveInd() {
   ind.style.opacity = 1;
 }
 addEventListener('resize', () => { moveInd.hid = true; moveInd(); placePills(); });
+// while typing, hide the bottom bar (iPhone would push it up over the keyboard)
+addEventListener('focusin', e => { if (/INPUT|TEXTAREA|SELECT/.test(e.target.tagName) && !/checkbox|radio|range|file/.test(e.target.type)) document.body.classList.add('kb'); });
+addEventListener('focusout', () => setTimeout(() => { if (!/INPUT|TEXTAREA|SELECT/.test((document.activeElement || {}).tagName || '')) document.body.classList.remove('kb'); }, 50));
 // tab pills slide from the old choice to the new one
 function placePills(from) {
   $$('#app .seg').forEach(sg => {
@@ -2411,7 +2414,7 @@ function notifCard() {
     <button class="tlink muted" id="nOff" style="width:100%;justify-content:center">${ic('x')}وقّف كل الإشعارات</button>
     <div class="small ltr" id="nStatus" style="text-align:center;font-size:11.5px"></div></div></details></div>`;
 }
-const APP_VERSION = '2026.12.02-h';
+const APP_VERSION = '2026.12.02-i';
 // send a short error report to the push server (no personal data), so problems on the phone can be found
 function report(step, e, info = '') {
   if (!self.PUSH_URL) return;

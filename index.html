@@ -1069,6 +1069,14 @@ nav button svg.i { transition:transform .4s cubic-bezier(.34,1.45,.64,1), stroke
 .lg-ex .en { font-weight:600; }
 .lg-ex .ltr { color:var(--muted); font-size:13px; white-space:normal; }
 .lg-ex:active { background:var(--surface-3); }
+/* bottom bar: completely still (only the lime pill slides). Own layer so iPhone scrolling never drags it */
+nav { transform:translateZ(0); -webkit-transform:translateZ(0); contain:layout paint; }
+nav button, nav button:active, nav button svg.i, nav button.on svg.i { transform:none !important; animation:none !important; }
+nav button, nav button svg.i { transition:color .2s ease, stroke .2s ease !important; }
+nav .ind { transition:transform .32s cubic-bezier(.25,.8,.25,1), opacity .15s; }
+html, body { overscroll-behavior-y:none; }
+body.kb nav { display:none; }
+body.kb .snack { bottom:calc(env(safe-area-inset-bottom) + 20px); }
 </style>
 </head>
 <body>
