@@ -2531,7 +2531,7 @@ function notifCard() {
     <button class="tlink muted" id="nOff" style="width:100%;justify-content:center">${ic('x')}وقّف كل الإشعارات</button>
     <div class="small ltr" id="nStatus" style="text-align:center;font-size:11.5px"></div></div></details></div>`;
 }
-const APP_VERSION = '2026.12.02-n';
+const APP_VERSION = '2026.12.02-o';
 // send a short error report to the push server (no personal data), so problems on the phone can be found
 function report(step, e, info = '') {
   if (!self.PUSH_URL) return;
@@ -2677,7 +2677,12 @@ function quietReload() { location.reload(); }
   const sp = $('#splash'); if (!sp) return;
   let again = false; try { again = !!(sessionStorage.getItem('rkSplash') || sessionStorage.getItem('rkNoSplash')); sessionStorage.setItem('rkSplash', '1'); sessionStorage.removeItem('rkNoSplash'); } catch (e) { }
   if (again) { sp.remove(); return; }   // already played since you opened the app
-  const bye = () => { if (sp.classList.contains('out')) return; sp.classList.add('out'); setTimeout(() => { sp.remove(); enterAnim('tab'); }, 380); };
+  const bye = () => {   // the splash fades off a home screen that's already there: one smooth reveal, no second load
+    if (sp.classList.contains('out')) return;
+    sp.classList.add('out');
+    if (!RM.matches) $('#app').animate([{ transform: 'scale(.97)' }, { transform: 'none' }], { duration: 420, easing: 'cubic-bezier(.2,.8,.2,1)' });
+    setTimeout(() => sp.remove(), 380);
+  };
   sp.addEventListener('click', bye);
   setTimeout(bye, RM.matches ? 250 : Math.max(300, 1650 - performance.now()));
 })();
