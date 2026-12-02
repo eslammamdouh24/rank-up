@@ -584,6 +584,9 @@ const TAB_OF = { flow: 'today', workout: 'today', play: 'today', prog: 'trophies
 let exiFrom = 'me';
 let route = 'today';
 const scrollMem = {};
+// the content area scrolls, not the page (so the bottom bar can never move on iPhone)
+const SC = () => document.getElementById('sc') || document.scrollingElement;
+function scrollTop(y) { SC().scrollTop = y; }
 $('nav .wrap').insertAdjacentHTML('afterbegin', '<i class="ind" aria-hidden="true"></i>');
 $$('nav button').forEach(b => {
   const [i, l] = NAV[b.dataset.tab]; b.innerHTML = ic(i) + l;
@@ -605,11 +608,11 @@ function motionKind(a, b) {
 }
 function go(r, opt = {}) {
   if (r.startsWith('exi:') && !route.startsWith('exi:')) exiFrom = route;
-  scrollMem[route] = window.scrollY;
+  scrollMem[route] = SC().scrollTop;
   $$('.sheet-bg').forEach(m => { m.classList.remove('open'); setTimeout(() => m.remove(), 220); });   // a sheet never outlives its screen
   const kind = motionKind(route, r);
   route = r; stopTimers(); render();
-  window.scrollTo(0, opt.top || r.startsWith('flow') ? 0 : (scrollMem[r] || 0));
+  scrollTop(opt.top || r.startsWith('flow') ? 0 : (scrollMem[r] || 0));
   enterAnim(kind);
 }
 // the new screen's blocks come in one after another (forward from the reading side, back from the other, tabs rise)
@@ -651,7 +654,7 @@ function placePills(from) {
 }
 function render(keepScroll) {
   $('#app').classList.remove('enter');   // only moving to another screen animates (go adds it back after drawing)
-  const y = window.scrollY;
+  const y = SC().scrollTop;
   const [name, arg] = route.split(':');
   const tab = name === 'exi' ? (TAB_OF[exiFrom.split(':')[0]] || exiFrom.split(':')[0]) : (TAB_OF[name] || name);
   $$('nav button').forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
@@ -662,7 +665,7 @@ function render(keepScroll) {
   $('#app').innerHTML = v(arg);
   $$('#app [data-go]').forEach(el => el.addEventListener('click', () => { if (el.dataset.ptab) progTab = el.dataset.ptab; go(el.dataset.go); }));
   const b = BIND[name]; if (b) b(arg);
-  if (keepScroll) window.scrollTo(0, y);
+  if (keepScroll) scrollTop(y);
   placePills();
   animateIn();
   award();
@@ -676,7 +679,7 @@ function bindSeg(id, set) {
   $$('#' + id + ' button').forEach(b => b.addEventListener('click', () => {
     if (b.classList.contains('on')) return;
     const on = $('#' + id + ' button.on'), from = on ? { [id]: { x: on.offsetLeft, w: on.offsetWidth } } : null;
-    set(b.dataset.v); window.scrollTo(0, 0); render(); placePills(from);
+    set(b.dataset.v); scrollTop(0); render(); placePills(from);
     const sg = $('#' + id); if (!sg || RM.matches) return;   // what's under the tabs fades in
     let el = sg; while (el.parentElement && el.parentElement.id !== 'app') el = el.parentElement;
     const list = []; for (let n = sg.nextElementSibling; n; n = n.nextElementSibling) list.push(n);
@@ -1264,8 +1267,8 @@ function vProg(id) {
 BIND.prog = id => {
   const d = today();
   $$('[data-q]').forEach(b => b.addEventListener('click', () => doQuest(b.dataset.q, d)));
-  const ps = $('#pStart'); if (ps) ps.addEventListener('click', () => { startProgram(id); burst(); toast('يلا بينا! اليوم 1 🚀'); render(); window.scrollTo(0, 0); });
-  const prs = $('#pRestart'); if (prs) prs.addEventListener('click', async () => { if (await ask('تبدأ البرنامج من اليوم 1؟ اللوحة هتبدأ من جديد.', { yes: 'ابدأ من الأول' })) { startProgram(id); toast('يلا من الأول! اليوم 1 🚀'); render(); window.scrollTo(0, 0); } });
+  const ps = $('#pStart'); if (ps) ps.addEventListener('click', () => { startProgram(id); burst(); toast('يلا بينا! اليوم 1 🚀'); render(); scrollTop(0); });
+  const prs = $('#pRestart'); if (prs) prs.addEventListener('click', async () => { if (await ask('تبدأ البرنامج من اليوم 1؟ اللوحة هتبدأ من جديد.', { yes: 'ابدأ من الأول' })) { startProgram(id); toast('يلا من الأول! اليوم 1 🚀'); render(); scrollTop(0); } });
   const pst = $('#pStop'); if (pst) pst.addEventListener('click', () => withUndo('البرنامج اتوقف', () => stopProgram(id)));
 };
 
@@ -1594,7 +1597,7 @@ function swapSheet(d, it) {
       log.swap = log.swap || {};
       if (swapped) delete log.swap[orig]; else log.swap[orig] = target;
       if (!log.w) log.w = currentType(d);
-      save(); close(); stopTimers(); render(); window.scrollTo(0, 0);
+      save(); close(); stopTimers(); render(); scrollTop(0);
     });
   });
 }
@@ -1730,7 +1733,7 @@ BIND.flow = arg => {
     if (!(await ask('تشيل التمرين ده من تمرين النهارده؟', { yes: 'شيله' }))) return;
     const idx = (log.extra || []).findIndex(x => x.k === it.k);
     if (idx >= 0) log.extra.splice(idx, 1);
-    delete log.ex[it.k]; save(); stopTimers(); render(); window.scrollTo(0, 0);
+    delete log.ex[it.k]; save(); stopTimers(); render(); scrollTop(0);
   });
   $$('[data-step]').forEach(b => b.addEventListener('click', () => {
     const inp = $('#' + b.dataset.step); inp.value = fmt(Math.max(0, (num(inp.value) || 0) + parseFloat(b.dataset.v)));
@@ -2414,7 +2417,7 @@ function notifCard() {
     <button class="tlink muted" id="nOff" style="width:100%;justify-content:center">${ic('x')}وقّف كل الإشعارات</button>
     <div class="small ltr" id="nStatus" style="text-align:center;font-size:11.5px"></div></div></details></div>`;
 }
-const APP_VERSION = '2026.12.02-i';
+const APP_VERSION = '2026.12.02-j';
 // send a short error report to the push server (no personal data), so problems on the phone can be found
 function report(step, e, info = '') {
   if (!self.PUSH_URL) return;
