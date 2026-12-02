@@ -580,14 +580,14 @@ function sheet(html, onMount) {
 
 // ------------------------------------------------------------------ routing (each screen remembers where you scrolled)
 const NAV = { today: ['dumbbell', 'النهارده'], progress: ['chart', 'تقدّمي'], trophies: ['target', 'الرحلة'], me: ['user', 'أنا'] };
-const TAB_OF = { flow: 'today', workout: 'today', play: 'today', prog: 'trophies', meas: 'progress', edit: 'me' };
+const TAB_OF = { flow: 'today', workout: 'today', play: 'today', prog: 'trophies', meas: 'progress', log: 'progress', edit: 'me' };
 let exiFrom = 'me';
 let route = 'today';
 const scrollMem = {};
 $('nav .wrap').insertAdjacentHTML('afterbegin', '<i class="ind" aria-hidden="true"></i>');
 $$('nav button').forEach(b => {
   const [i, l] = NAV[b.dataset.tab]; b.innerHTML = ic(i) + l;
-  b.addEventListener('click', () => go(b.dataset.tab, { top: route === b.dataset.tab }));   // tap the open tab again = back to top
+  b.addEventListener('click', () => { go(b.dataset.tab, { top: route === b.dataset.tab }); const sv = b.querySelector('svg'); if (sv && !RM.matches) sv.animate([{ transform: 'translateY(0) scale(1)' }, { transform: 'translateY(-7px) scale(1.18)' }, { transform: 'translateY(0) scale(1)' }], { duration: 420, easing: 'cubic-bezier(.34,1.45,.64,1)' }); });   // tap the open tab again = back to top
 });
 const RM = matchMedia('(prefers-reduced-motion: reduce)');
 // how deep a screen sits: tabs 0, their pages 1, details 2, the workout player 3 (decides which way the screen slides)
@@ -618,7 +618,7 @@ function enterAnim(kind) {
   const app = $('#app');
   if (RM.matches) { app.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 160 }); return; }
   const sx = document.documentElement.dir === 'rtl' ? -1 : 1;
-  const from = kind === 'fwd' ? `translateX(${40 * sx}px)` : kind === 'back' ? `translateX(${-40 * sx}px)` : kind === 'tab' ? 'translateY(22px) scale(.97)' : 'translateY(8px)';
+  const from = kind === 'fwd' ? `translateX(${44 * sx}px)` : kind === 'back' ? `translateX(${-44 * sx}px)` : kind === 'tab' ? 'translateY(28px) scale(.94)' : 'translateY(8px)';
   [...app.children].slice(0, 9).forEach((el, k) => el.animate([{ opacity: 0, transform: from }, { opacity: 1, transform: 'none' }],
     { duration: kind === 'fade' ? 260 : 520, delay: k * 45, easing: 'cubic-bezier(.22,1.2,.36,1)', fill: 'backwards' }));
 }
@@ -655,7 +655,7 @@ function render(keepScroll) {
   document.body.classList.toggle('focus', name === 'flow' || name === 'play');
   moveInd();
   keepAwake(name === 'flow' || name === 'play');
-  const v = { today: vToday, workout: vWorkout, flow: vFlow, play: vPlay, prog: vProg, progress: vProgress, meas: vMeas, me: vMe, edit: vEdit, exi: vExi, trophies: vJourney }[name] || vToday;
+  const v = { log: vLog, today: vToday, workout: vWorkout, flow: vFlow, play: vPlay, prog: vProg, progress: vProgress, meas: vMeas, me: vMe, edit: vEdit, exi: vExi, trophies: vJourney }[name] || vToday;
   $('#app').innerHTML = v(arg);
   $$('#app [data-go]').forEach(el => el.addEventListener('click', () => { if (el.dataset.ptab) progTab = el.dataset.ptab; go(el.dataset.go); }));
   const b = BIND[name]; if (b) b(arg);
@@ -1106,6 +1106,7 @@ function burst(n = 80) {   // confetti-like particles in the app colors
 }
 const ANIM = {};   // last value of each animated bar/ring/number, so they move from where they were
 function animateIn() {
+  const nx = $('#app .qrow:not(.done) .qbtn'); if (nx) nx.classList.add('nudge');   // the next task's button says "tap me" now and then
   $$('[data-w][data-k]').forEach(el => { const v = ANIM[el.dataset.k]; if (v != null) { el.style.transition = 'none'; el.style.width = v + '%'; } });
   $$('[data-off][data-k]').forEach(el => { const v = ANIM[el.dataset.k]; if (v != null) { el.style.transition = 'none'; el.setAttribute('stroke-dashoffset', v); } });
   requestAnimationFrame(() => requestAnimationFrame(() => {
@@ -1170,7 +1171,7 @@ function vToday() {
     h += `<div class="menu">${rows.join('')}</div>`;
   }
   h += actsBlock(d);
-  h += `<div class="morelinks"><button class="tlink" id="addAct">${ic('plus')}سجّل نشاط</button>${!past && !currentType(d) ? `<button class="tlink" data-pick="${rotation(w)[0]}">${ic('dumbbell')}تمرين جيم إضافي</button>` : ''}</div>`;
+  h += `<div class="morelinks"><button class="tlink" data-go="log">${ic('cal')}السجل</button><button class="tlink" id="addAct">${ic('plus')}سجّل نشاط</button>${!past && !currentType(d) ? `<button class="tlink" data-pick="${rotation(w)[0]}">${ic('dumbbell')}تمرين جيم إضافي</button>` : ''}</div>`;
   return h;
 }
 function weighSheet(d) {
@@ -1350,6 +1351,70 @@ function foodSheet(d) {
     m.querySelector('[data-close]').addEventListener('click', () => render(true));
   });
 }
+
+// ------------------------------------------------------------------ log: everything you did, day by day
+let logQ = '', logN = 21;
+function dayLines(d, q) {   // what happened on a day, as rows (gym first)
+  const L = [], l = S.logs[d], ql = q.toLowerCase();
+  const exMatch = k => { const e = exInfo(k); return !q || (e.name || '').toLowerCase().includes(ql) || (e.ar || '').includes(q); };
+  if (l) {
+    const ks = Object.keys(l.ex || {}).filter(k => (l.ex[k] || []).some(x => x.d) && exMatch(k));
+    if (ks.length || (!q && (l.warm || l.cardio || l.cool))) {
+      if (!q) L.push(`<div class="lg-h">${ic('dumbbell')}<b>${l.w ? en(LABEL[l.w] || l.w) : 'جيم'}</b><span>${ks.reduce((t, k) => t + l.ex[k].filter(x => x.d).length, 0)} مجموعات</span></div>`);
+      ks.forEach(k => {
+        const e = exInfo(k), sets = l.ex[k].filter(x => x.d).map(x => esc((x.kg ? x.kg + '×' : '') + (x.r || '?'))).join(' · ');
+        L.push(`<button class="lg-ex" data-go="exi:${k}"><span class="en">${esc(e.name)}</span><span class="ltr">${sets}</span></button>`);
+      });
+      if (!q && l.cardio) L.push(`<div class="lg-r">${ic('walk')}<span>تريدميل</span><b class="ltr">${l.cardioMin || cardioFor(progWeek(d))[0]} min</b></div>`);
+    }
+  }
+  if (q) return L;
+  (S.acts || []).filter(a => a.d === d).forEach(a => { const t = ACTS.find(x => x[0] === a.type) || ACTS[ACTS.length - 1]; L.push(`<div class="lg-r">${ic(t[2])}<span>${a.name ? esc(a.name) : t[1]}</span><b class="ltr">${a.min} min</b></div>`); });
+  if (recOf('neck')[d]) L.push(`<div class="lg-r">${ic('shield')}<span>روتين الرقبة</span><b>${ic('check')}</b></div>`);
+  if (+recOf('breaks')[d]) L.push(`<div class="lg-r">${ic('user')}<span>استراحات وضعية</span><b>${recOf('breaks')[d]}</b></div>`);
+  if (S.weights[d] != null) L.push(`<div class="lg-r">${ic('scale')}<span>الوزن</span><b class="ltr">${S.weights[d]} kg</b></div>`);
+  const f = foodOf(d);
+  if (f.p) L.push(`<div class="lg-r">${ic('food')}<span>بروتين</span><b class="ltr">${Math.round(f.p)} g</b></div>`);
+  if (f.w) L.push(`<div class="lg-r">${ic('drop')}<span>مية</span><b class="ltr">${fmt(f.w / 1000)} L</b></div>`);
+  if (stepsOf(d)) L.push(`<div class="lg-r">${ic('walk')}<span>خطوات</span><b class="ltr">${kfmt(stepsOf(d))}</b></div>`);
+  if (recOf('sleep')[d]) L.push(`<div class="lg-r">${ic('moon')}<span>نوم</span><b class="ltr">${recOf('sleep')[d]} h</b></div>`);
+  const ch = recOf('checks')[d] || {};
+  if (ch.nosugar) L.push(`<div class="lg-r">${ic('check')}<span>من غير سكريات</span><b>${ic('check')}</b></div>`);
+  return L;
+}
+function logDays() {
+  const set = new Set([...Object.keys(S.logs), ...Object.keys(S.weights), ...(S.acts || []).map(a => a.d), ...Object.keys(S.food || {}), ...Object.keys(S.neck || {}),
+    ...Object.keys(S.sleep || {}), ...Object.keys(S.steps || {}), ...Object.keys(S.checks || {}), ...Object.keys(S.breaks || {})]);
+  return [...set].filter(d => d <= today()).sort().reverse();
+}
+function logList() {
+  const days = logDays().map(d => [d, dayLines(d, logQ)]).filter(x => x[1].length);
+  if (!days.length) return `<div class="empty">${ic(logQ ? 'search' : 'cal')}<p>${logQ ? 'مفيش أيام فيها التمرين ده' : 'لسه مفيش حاجة متسجلة'}</p></div>`;
+  const cw = calWeek(today());
+  let h = '', lastW = null;
+  if (logQ) h += `<p class="small">${days.length} ${days.length === 1 ? 'يوم' : 'أيام'}</p>`;
+  days.slice(0, logN).forEach(([d, L]) => {
+    const w = calWeek(d);
+    if (w !== lastW) { lastW = w; h += `<h2>${w === cw ? 'الأسبوع ده' : w === cw - 1 ? 'الأسبوع اللي فات' : (cw - w) + ' أسابيع فاتت'}</h2>`; }
+    h += `<div class="card lg-day"><div class="lg-d"><b>${nice(d)}</b>${d === today() ? '<span class="tag">النهارده</span>' : ''}</div>${L.join('')}</div>`;
+  });
+  if (days.length > logN) h += `<button class="btn ghost" id="logMore">اعرض أقدم</button>`;
+  return h;
+}
+function vLog() {
+  return `${backTo('progress', 'تقدّمي')}${header('السجل')}
+    <div class="lg-search">${ic('search')}<input id="logQ" type="search" placeholder="دوّر على تمرين… مثلاً leg press" value="${esc(logQ)}" autocomplete="off"></div>
+    <div id="logList">${logList()}</div>`;
+}
+BIND.log = () => {
+  const inp = $('#logQ'), list = $('#logList');
+  const bindList = first => {   // the first time, render() already wired the links
+    if (!first) list.querySelectorAll('[data-go]').forEach(el => el.addEventListener('click', () => go(el.dataset.go)));
+    const m = $('#logMore'); if (m) m.addEventListener('click', () => { logN += 21; list.innerHTML = logList(); bindList(); });
+  };
+  bindList(true);
+  inp.addEventListener('input', () => { logQ = inp.value.trim(); logN = 21; list.innerHTML = logList(); bindList(); });
+};
 
 // ------------------------------------------------------------------ strength history
 function exHistory(k) {
@@ -1753,7 +1818,7 @@ function chart() {   // daily weights as dots, the 7-day average as the line (da
     <div class="chartkey"><span><i class="kd"></i>كل يوم</span><span><i class="kl"></i>متوسط 7 أيام</span><b class="ltr">${fmt(avg[avg.length - 1])} kg</b></div></div>`;
 }
 function vProgress() {
-  let h = header('تقدّمي') + segs('ptabs', progTab, [['weight', 'الوزن'], ['strength', 'القوة'], ['body', 'الجسم'], ['photos', 'الصور'], ['week', 'الخميس']]);
+  let h = header('تقدّمي', `<button class="hbtn" data-go="log">${ic('cal')}السجل</button>`) + segs('ptabs', progTab, [['weight', 'الوزن'], ['strength', 'القوة'], ['body', 'الجسم'], ['photos', 'الصور'], ['week', 'الخميس']]);
   return h + ({ weight: pWeight, strength: pStrength, body: pBody, photos: pPhotos, week: pWeek }[progTab] || pWeight)();
 }
 function pWeight() {
@@ -2346,7 +2411,7 @@ function notifCard() {
     <button class="tlink muted" id="nOff" style="width:100%;justify-content:center">${ic('x')}وقّف كل الإشعارات</button>
     <div class="small ltr" id="nStatus" style="text-align:center;font-size:11.5px"></div></div></details></div>`;
 }
-const APP_VERSION = '2026.12.02-g';
+const APP_VERSION = '2026.12.02-h';
 // send a short error report to the push server (no personal data), so problems on the phone can be found
 function report(step, e, info = '') {
   if (!self.PUSH_URL) return;
@@ -2457,13 +2522,13 @@ function ask(msg, opts = {}) {
 }
 // undo bar: a quick change can be taken back for a few seconds
 let snackT = null;
-function snack(msg, undo) {
+function snack(msg, undo, label) {
   $$('.snack').forEach(x => x.remove()); clearTimeout(snackT);
   const el = document.createElement('div'); el.className = 'snack';
-  el.innerHTML = `<span>${msg}</span>${undo ? `<button>${ic('undo')}تراجع</button>` : ''}`;
+  el.innerHTML = `<span>${msg}</span>${undo ? `<button>${label || ic('undo') + 'تراجع'}</button>` : ''}`;
   document.body.appendChild(el); requestAnimationFrame(() => el.classList.add('in'));
   if (undo) el.querySelector('button').addEventListener('click', () => { el.remove(); clearTimeout(snackT); undo(); });
-  snackT = setTimeout(() => { el.classList.remove('in'); setTimeout(() => el.remove(), 250); }, 4500);
+  snackT = setTimeout(() => { el.classList.remove('in'); setTimeout(() => el.remove(), 250); }, label ? 12000 : 4500);
 }
 function withUndo(msg, change) {
   const snap = JSON.stringify(S);
@@ -2474,7 +2539,26 @@ function toast(t) { const el = document.createElement('div'); el.className = 'to
 
 render();
 openFromLink();
-if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(() => {});
+if ('serviceWorker' in navigator && location.protocol !== 'file:') {
+  const hadSW = !!navigator.serviceWorker.controller, t0 = Date.now();
+  navigator.serviceWorker.register('sw.js').then(reg => {
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) reg.update().catch(() => {}); });   // check for a new version every time you come back
+  }).catch(() => {});
+  navigator.serviceWorker.addEventListener('controllerchange', () => {   // a new version just took over
+    if (!hadSW || updateReload.done) return;
+    const busy = /^(flow|play)/.test(route) || $('.sheet-bg, .cfm, .modal') || /INPUT|TEXTAREA/.test((document.activeElement || {}).tagName || '');
+    if (Date.now() - t0 < 10000 && !busy) { updateReload.done = true; location.reload(); }
+    else snack('نسخة جديدة جاهزة', () => location.reload(), 'حدّث');
+  });
+}
+function updateReload() { }
+// splash: the badge drops in, the chevrons rank up, then the home screen pops in
+(function splash() {
+  const sp = $('#splash'); if (!sp) return;
+  const bye = () => { if (sp.classList.contains('out')) return; sp.classList.add('out'); setTimeout(() => { sp.remove(); enterAnim('tab'); }, 380); };
+  sp.addEventListener('click', bye);
+  setTimeout(bye, RM.matches ? 250 : Math.max(300, 1650 - performance.now()));
+})();
 const idle = (f, ms) => setTimeout(() => (window.requestIdleCallback || (g => g()))(f, { timeout: 3000 }), ms);   // only when the phone isn't busy
 idle(syncPush, 3000);
 idle(refreshEndpoint, 2000);

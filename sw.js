@@ -1,7 +1,7 @@
 /* Offline support + speed: everything is saved on the phone and opens from there instantly.
    Each new version (new CACHE name) downloads the whole app fresh in the background,
    then takes over on the next open. */
-const CACHE = 'gym-v25';
+const CACHE = 'gym-v26';
 importScripts('data.js', 'config.js');
 // warm-up, cool-down and treadmill pictures (start + end), plus every exercise in the library
 const IMGS = new Set();
@@ -16,7 +16,15 @@ const ASSETS = ['./', 'index.html', 'app.js', 'data.js', 'config.js', 'i18n.js',
   ...[...IMGS].map(n => 'img/' + n)];
 
 self.addEventListener('install', e => {
-  e.waitUntil(caches.open(CACHE).then(c => c.addAll(ASSETS.map(u => new Request(u, { cache: 'reload' })))).then(() => self.skipWaiting()));
+  e.waitUntil((async () => {
+    const c = await caches.open(CACHE), olds = (await caches.keys()).filter(k => k !== CACHE);
+    await c.addAll(ASSETS.filter(u => !u.startsWith('img/')).map(u => new Request(u, { cache: 'reload' })));   // code, fonts, icons: always fresh
+    await Promise.all(ASSETS.filter(u => u.startsWith('img/')).map(async u => {   // pictures never change: reuse the saved ones
+      for (const k of olds) { const hit = await (await caches.open(k)).match(u); if (hit) return c.put(u, hit); }
+      try { const r = await fetch(u); if (r.ok) await c.put(u, r); } catch (err) { /* fetched later when shown */ }
+    }));
+    await self.skipWaiting();
+  })());
 });
 self.addEventListener('activate', e => {
   e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k))))

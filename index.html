@@ -1017,9 +1017,70 @@ nav button svg.i { transition:transform .4s cubic-bezier(.34,1.45,.64,1), stroke
 @media (prefers-reduced-motion: reduce) {
   .hud-pill.fire svg.i, .xpbar i::after, .hxp i::after, .qbar i::after, .gh-go::after, .lvup::before, .lvnum, .burst, .dots i.on { animation:none !important; }
 }
+/* ---------- splash (every launch, ~1.5 s, tap to skip) ---------- */
+#splash { position:fixed; inset:0; z-index:100; background:radial-gradient(90% 60% at 50% 42%, #24300a 0%, #0b0c09 70%); display:flex; flex-direction:column; align-items:center; justify-content:center; gap:26px; overflow:hidden; transition:opacity .38s ease, transform .38s ease; }
+#splash.out { opacity:0; transform:scale(1.08); pointer-events:none; }
+.sp-rays { position:absolute; width:760px; height:760px; left:50%; top:42%; margin:-380px 0 0 -380px; border-radius:50%;
+  background:repeating-conic-gradient(from 0deg, rgba(212,255,58,.11) 0 8deg, transparent 8deg 22.5deg); animation:spin 14s linear infinite, spFade .8s ease both;
+  mask:radial-gradient(circle, #000 10%, transparent 62%); -webkit-mask:radial-gradient(circle, #000 10%, transparent 62%); }
+.sp-badge { position:relative; width:132px; height:156px; animation:spDrop .75s cubic-bezier(.34,1.56,.64,1) .05s both; }
+.sp-badge svg { width:100%; height:100%; overflow:visible; filter:drop-shadow(0 14px 22px rgba(0,0,0,.5)); }
+.sp-c1, .sp-c2 { animation:spUp .5s cubic-bezier(.34,1.56,.64,1) both; }
+.sp-c2 { animation-delay:.45s; } .sp-c1 { animation-delay:.6s; }
+.sp-shine { animation:spShine .7s ease-in-out .95s both; }
+.sp-ring { position:absolute; left:50%; top:46%; width:150px; height:150px; margin:-75px 0 0 -75px; border-radius:50%; border:4px solid #d4ff3a; opacity:0; animation:spRing .7s cubic-bezier(.2,.8,.3,1) .5s; }
+.sp-star { position:absolute; right:-14px; top:-6px; color:#fffbe0; font-size:26px; opacity:0; animation:spStar 1s ease .9s both; }
+.sp-name { position:relative; display:flex; direction:ltr; font-size:30px; font-weight:800; letter-spacing:6px; color:#f1f0e8; }
+.sp-name span { display:inline-block; animation:spLetter .5s cubic-bezier(.34,1.56,.64,1) both; animation-delay:calc(.7s + var(--i) * .05s); }
+.sp-bar { position:relative; width:120px; height:6px; border-radius:99px; background:rgba(255,255,255,.08); overflow:hidden; }
+.sp-bar i { position:absolute; inset:0; background:#d4ff3a; border-radius:99px; transform-origin:left; animation:spBar 1.3s cubic-bezier(.4,0,.2,1) .15s both; }
+@keyframes spDrop { 0% { transform:translateY(-40px) scale(0) rotate(-25deg); opacity:0; } 100% { transform:none; opacity:1; } }
+@keyframes spUp { 0% { transform:translateY(34px); opacity:0; } 100% { transform:none; opacity:1; } }
+@keyframes spShine { 0% { transform:skewX(-18deg) translateX(0); } 100% { transform:skewX(-18deg) translateX(200px); } }
+@keyframes spRing { 0% { transform:scale(.4); opacity:.9; } 100% { transform:scale(1.5); opacity:0; } }
+@keyframes spStar { 0% { transform:scale(0) rotate(-90deg); opacity:0; } 40% { transform:scale(1.3) rotate(0); opacity:1; } 100% { transform:scale(1) rotate(20deg); opacity:1; } }
+@keyframes spLetter { 0% { transform:translateY(22px) scale(.6); opacity:0; } 100% { transform:none; opacity:1; } }
+@keyframes spBar { 0% { transform:scaleX(0); } 100% { transform:scaleX(1); } }
+@keyframes spFade { from { opacity:0; } }
+/* playful idle touches */
+.rank { overflow:hidden; }
+.rank::before { content:""; position:absolute; inset:0; background:linear-gradient(110deg, transparent 35%, rgba(255,255,255,.75) 50%, transparent 65%); transform:translateX(-130%); animation:shine 4.5s ease-in-out infinite 2s; pointer-events:none; z-index:1; }
+.qbtn.nudge { animation:nudge 4.5s ease-in-out infinite 2.5s; }
+@keyframes nudge { 0%,78%,100% { transform:none; } 82% { transform:translateY(-6px) scale(1.06); } 86% { transform:none; } 90% { transform:translateY(-3px); } 94% { transform:none; } }
+.qbtn.nudge:active { animation:none; }
+@media (prefers-reduced-motion: reduce) {
+  #splash *, .rank::before, .qbtn.nudge { animation:none !important; }
+}
+/* log */
+.hbtn { display:inline-flex; align-items:center; gap:6px; border:1px solid var(--border); background:linear-gradient(180deg, var(--card-top), var(--card-bot)); color:var(--text); border-radius:12px; padding:8px 12px; font-weight:700; font-size:14px; box-shadow:0 3px 0 var(--edge); transition:transform .08s, box-shadow .08s; }
+.hbtn:active { transform:translateY(2px); box-shadow:0 1px 0 var(--edge); }
+.hbtn svg.i { width:18px; height:18px; color:var(--acc-text); }
+.lg-search { display:flex; align-items:center; gap:8px; background:var(--track); border-radius:14px; padding:0 12px; margin:4px 0 6px; box-shadow:inset 0 2px 3px rgba(0,0,0,.25); }
+.lg-search svg.i { width:19px; height:19px; color:var(--faint); }
+.lg-search input { flex:1; min-width:0; height:46px; border:0; background:none; color:var(--text); font:inherit; font-size:16px; outline:none; }
+.lg-day { padding:12px 14px; }
+.lg-d { display:flex; align-items:center; gap:8px; margin-bottom:6px; } .lg-d b { font-size:15.5px; }
+.lg-h, .lg-r { display:flex; align-items:center; gap:10px; padding:7px 0; font-size:14.5px; }
+.lg-h svg.i, .lg-r svg.i { width:18px; height:18px; color:var(--acc-text); flex:none; }
+.lg-h b { font-weight:700; } .lg-h span, .lg-r span { color:var(--muted); }
+.lg-h span { margin-inline-start:auto; font-size:13px; }
+.lg-r b { margin-inline-start:auto; font-weight:700; } .lg-r b svg.i { color:var(--acc-text); }
+.lg-ex { display:flex; flex-direction:column; align-items:flex-start; gap:2px; width:100%; border:0; background:var(--surface-2); color:var(--text); border-radius:10px; padding:8px 11px; margin:5px 0; font:inherit; font-size:14.5px; text-align:start; }
+.lg-ex .en { font-weight:600; }
+.lg-ex .ltr { color:var(--muted); font-size:13px; white-space:normal; }
+.lg-ex:active { background:var(--surface-3); }
 </style>
 </head>
 <body>
+<div id="splash" aria-hidden="true"><div class="sp-rays"></div>
+  <div class="sp-badge"><i class="sp-ring"></i><svg viewBox="-4 -4 108 128"><defs><linearGradient id="spg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ecff8c"/><stop offset="1" stop-color="#bdec14"/></linearGradient>
+    <clipPath id="spc"><polygon points="50,0 100,18.2 100,73 50,114 0,73 0,18.2"/></clipPath></defs>
+    <polygon points="50,0 100,18.2 100,73 50,114 0,73 0,18.2" fill="#789600" transform="translate(0 6)"/><polygon points="50,0 100,18.2 100,73 50,114 0,73 0,18.2" fill="url(#spg)"/>
+    <g clip-path="url(#spc)"><rect class="sp-shine" x="-60" y="-10" width="40" height="140" fill="rgba(255,255,255,.55)" transform="skewX(-18)"/></g>
+    <polygon class="sp-c2" points="22,77.75 50,54.25 78,77.75 78,91.15 50,67.65 22,91.15" fill="#121310"/><polygon class="sp-c1" points="22,52.75 50,29.25 78,52.75 78,66.15 50,42.65 22,66.15" fill="#121310"/></svg>
+    <b class="sp-star">✦</b></div>
+  <div class="sp-name"><span style="--i:0">R</span><span style="--i:1">A</span><span style="--i:2">N</span><span style="--i:3">K</span><span style="--i:4">&nbsp;</span><span style="--i:5">U</span><span style="--i:6">P</span></div>
+  <div class="sp-bar"><i></i></div></div>
 <div id="app"></div>
 <nav><div class="wrap">
   <button data-tab="today"></button>
