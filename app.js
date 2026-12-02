@@ -67,6 +67,7 @@ const P = {
   flame: '<path d="M12 2.5c.8 3.2 5.5 5.3 5.5 10.5a5.5 5.5 0 0 1-11 0c0-2.4 1.2-4 2.4-5 .1 2 1 3.2 2.3 3.4-.4-3.2.2-6.2.8-8.9z"/>',
   lock: '<rect x="5" y="11" width="14" height="10" rx="2.5"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
   unlock: '<rect x="5" y="11" width="14" height="10" rx="2.5"/><path d="M8 11V8a4 4 0 0 1 7.6-1.8"/>',
+  clock: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>',
   bolt: '<path d="M13 2L4.5 13.5H11L10 22l8.5-11.5H12z"/>',
   scale: '<rect x="3.5" y="3.5" width="17" height="17" rx="4"/><path d="M8 10a4 4 0 0 1 8 0M12 10l1.8-2"/>',
   ruler: '<path d="M3 16.5L16.5 3 21 7.5 7.5 21z"/><path d="M7.5 12.5l2 2M10.5 9.5l2 2M13.5 6.5l2 2"/>',
@@ -130,7 +131,7 @@ function save() { saveN++; try { localStorage.setItem(KEY, JSON.stringify(S)); }
 function applyTheme() {
   document.documentElement.setAttribute('data-theme', S.theme || 'dark');
   const dark = S.theme === 'dark' || (S.theme === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches);
-  const m = document.querySelector('meta[name=theme-color]'); if (m) m.content = dark ? '#0e0f0c' : '#f2f1eb';
+  const m = document.querySelector('meta[name=theme-color]'); if (m) m.content = dark ? '#05070d' : '#f0f4fb';
 }
 applyTheme();
 
@@ -374,8 +375,8 @@ function viewPhoto(id) {
 // ------------------------------------------------------------------ GAME (XP, levels, ranks, trophies)
 // XP is recalculated from your real data, so undoing a set also removes its XP.
 const XP = { set: 10, step: 20, full: 100, smart: 60, walk: 30, weight: 10, meas: 50, report: 30, pr: 25, photo: 20, protein: 20, water: 10 };
-const RANKS = [[1, 'E', 'مبتدئ', '#3a3d33', '#f1f0e8'], [5, 'D', 'متدرب', '#5fd3c4', '#121310'], [10, 'C', 'ثابت', '#9aa8ff', '#121310'],
-  [15, 'B', 'قوي', '#ff8a66', '#121310'], [20, 'A', 'وحش', '#ffc24a', '#121310'], [27, 'S', 'أسطورة', '#d4ff3a', '#121310']];
+const RANKS = [[1, 'E', 'مبتدئ', '#5a6288', '#eef0ff'], [5, 'D', 'متدرب', '#35d49a', '#04130c'], [10, 'C', 'ثابت', '#4fb3ff', '#03101d'],
+  [15, 'B', 'قوي', '#9d7bff', '#0b0722'], [20, 'A', 'وحش', '#ffb43d', '#1d1200'], [27, 'S', 'أسطورة', '#ff4d6d', '#1f0509']];
 const TROPHIES = [
   ['first', '🥇', 'أول خطوة', 'أول تمرين', s => s.workouts >= 1],
   ['full1', '✅', 'تمرين كامل', 'من الإحماء للتبريد', s => s.full >= 1],
@@ -419,6 +420,8 @@ const TROPHY_IC = { first: 'dumbbell', full1: 'check', week1: 'flame', pr1: 'up'
   walk10: 'walk', w10: 'dumbbell', kg2: 'down', report4: 'msg', streak4: 'cal', pr10: 'up', kg5: 'down', rankA: 'layers', w25: 'dumbbell', goal: 'target', rankS: 'layers',
   all12: 'trophy', neck10: 'shield', perfect7: 'bolt', r1: 'flame', r7: 'flame', r21: 'flame', r33: 'flame', r50: 'flame', all66: 'trophy', p_posture30: 'shield',
   p_walk30: 'walk', p_sleep21: 'moon', p_fuel14: 'food', boss1: 'target', boss4: 'target', boss12: 'trophy', shield1: 'shield' };
+const TROPHY_COL = { dumbbell: '#4aa8ff', check: '#35d49a', flame: '#ff7a3d', up: '#35d49a', ruler: '#b48cff', camera: '#ff6b9a', food: '#ff9f43', shield: '#3ad6ff', scale: '#b48cff',
+  walk: '#35d49a', down: '#3ad6ff', msg: '#5aa9ff', cal: '#ffb43d', layers: '#ff4d6d', target: '#ff4d6d', trophy: '#ffc24a', bolt: '#ffd43a', moon: '#8a5cff' };
 const needFor = l => 50 + 25 * l;
 function levelFrom(xp) { let l = 1, rest = xp; while (l < 50 && rest >= needFor(l)) { rest -= needFor(l); l++; } return { level: l, into: rest, need: needFor(l) }; }
 function rankOf(l) { let r = RANKS[0]; RANKS.forEach(x => { if (l >= x[0]) r = x; }); return r; }
@@ -491,6 +494,8 @@ function playerBar(s) {
 const QUEUE = [];
 function award() {
   const s = stats();
+  if (!S.exSeen) { S.exSeen = {}; Object.keys(EX).forEach(k => { const r = exRank(k); if (r) S.exSeen[k] = r.i; }); }   // first time: today's ranks, no fanfare
+  else { let n = 0; Object.keys((S.logs[today()] || {}).ex || {}).forEach(k => { const r = exRank(k); if (r && r.i > (S.exSeen[k] || 0)) { S.exSeen[k] = r.i; rankBanner(k, r, n++ * 3200); } }); }
   if (!S.trophies || S.seenLevel == null) {
     S.trophies = S.trophies || {};
     TROPHIES.forEach(t => { if (t[4](s) && !S.trophies[t[0]]) S.trophies[t[0]] = today(); });
@@ -500,7 +505,7 @@ function award() {
   S.lastXP = s.xp;
   if (s.level > S.seenLevel) {
     const r = rankOf(s.level), old = rankOf(S.seenLevel);
-    QUEUE.push(r[1] !== old[1] ? { badge: r, t: 'رتبة جديدة!', sub: `رتبة ${r[1]} • ${r[2]}` } : { lv: 1, from: S.seenLevel, to: s.level, t: '<span class="ltr">LEVEL UP</span>', sub: 'وصلت مستوى ' + s.level });
+    QUEUE.push(r[1] !== old[1] ? { badge: r, t: L2('رتبة جديدة!', 'NEW RANK'), sub: `${L2('رتبة', 'Rank')} ${r[1]} • ${r[2]}` } : { lv: 1, from: S.seenLevel, to: s.level, t: '<span class="ltr">LEVEL UP</span>', sub: L2('بقيت أقوى • مستوى ', 'You got stronger • Level ') + s.level });
     const opened = Object.keys(EX).filter(k => UNLOCK[lvOf(k)] > S.seenLevel && UNLOCK[lvOf(k)] <= s.level && !PLAN_EX.has(k));
     if (opened.length) QUEUE.push({ ico: 'unlock', t: L2('تمارين جديدة اتفتحت!', 'New exercises unlocked!'), sub: `<span class="ltr" style="white-space:normal;display:inline-block">${opened.slice(0, 4).map(k => EX[k].name).join(' • ')}${opened.length > 4 ? ' +' + (opened.length - 4) : ''}</span>` });
     S.seenLevel = s.level;
@@ -522,19 +527,22 @@ function award() {
   TROPHIES.forEach(t => { if (!S.trophies[t[0]] && t[4](s2)) { S.trophies[t[0]] = today(); QUEUE.push({ ico: TROPHY_IC[t[0]] || 'trophy', t: t[2], sub: 'كأس جديد • ' + t[3] }); } });
   save(); showQueue();
 }
+let QHOLD = 0;   // the finish screen's grade lands first, then level-ups and trophies
 function showQueue() {
+  const wait = QHOLD - Date.now(); if (wait > 0 && QUEUE.length) { clearTimeout(showQueue.t); showQueue.t = setTimeout(showQueue, wait); return; }
   if (!QUEUE.length || $('.modal')) return;
   const items = QUEUE.splice(0), q = items[0], m = document.createElement('div');
-  m.className = 'modal';
   const big = items.some(x => x.lv || x.badge);
-  const top = q.badge ? `<div class="lvup">${rankBadge(q.badge, 'big')}</div>` : q.lv ? `<div class="lvup"><div class="lvnum ltr"><small>LV</small><b>${q.from != null ? q.from : q.to}</b></div></div>` : q.ico ? `<div class="memo hi">${ic(q.ico)}</div>` : `<div class="memo">${q.e || ''}</div>`;
+  m.className = 'modal' + (big ? ' scene' : '');
+  const fx = `<i class="pillar"></i>${RUNES}`;
+  const top = q.badge ? `<div class="lvup" style="--rc:${q.badge[3]}">${fx}${rankBadge(q.badge, 'big')}</div>` : q.lv ? `<div class="lvup">${fx}<div class="lvnum ltr"><small>LV</small><b>${q.from != null ? q.from : q.to}</b></div></div>` : q.ico ? `<div class="memo hi">${ic(q.ico)}</div>` : `<div class="memo">${q.e || ''}</div>`;
   const body = items.length === 1 ? `<div class="mtt">${q.t}</div><div class="mss">${q.sub}</div>`
     : `<div class="mtt">${items.length} حاجات جديدة</div><div class="mlist">${items.map(x => `<div class="mli">${x.ico ? ic(x.ico) : ic('up')}<span><b>${x.t}</b><small>${x.sub}</small></span></div>`).join('')}</div>`;
-  m.innerHTML = `<div class="mbox ${big ? 'big' : ''}">${top}${body}<button class="btn">تمام</button></div>`;
+  m.innerHTML = `${big ? bolts(3) : ''}<div class="mbox ${big ? 'big' : ''}">${top}${body}<button class="btn">تمام</button></div>`;
   m.querySelector('button').addEventListener('click', () => { m.remove(); showQueue(); });
   document.body.appendChild(m);
   if (big) {
-    burst(); sound('level'); buzz([30, 60, 30, 60, 80]);
+    aura(90, q.badge && q.badge[3]); sound(items.some(x => x.badge) ? 'rank' : 'level'); buzz([30, 60, 30, 60, 80]);
     const nb = m.querySelector('.lvnum b');
     if (nb && q.from != null && q.to > q.from) {   // the old level ticks up to the new one
       let v = q.from; const step = () => { v++; nb.textContent = v; bump(nb, 1.35); if (v < q.to) setTimeout(step, 260); };
@@ -542,12 +550,48 @@ function showQueue() {
     }
   } else sound('coin');
 }
+// a rune circle for the level-up scene (three rings that turn at different speeds)
+const RUNES = (() => {
+  const P = (r, n, rot = 0) => Array.from({ length: n }, (_, k) => { const a = (k / n) * Math.PI * 2 + rot; return (Math.cos(a) * r).toFixed(1) + ',' + (Math.sin(a) * r).toFixed(1); }).join(' ');
+  const ticks = Array.from({ length: 36 }, (_, k) => { const a = k / 36 * Math.PI * 2, r1 = 112, r2 = k % 3 ? 116 : 121; return `<line x1="${(Math.cos(a) * r1).toFixed(1)}" y1="${(Math.sin(a) * r1).toFixed(1)}" x2="${(Math.cos(a) * r2).toFixed(1)}" y2="${(Math.sin(a) * r2).toFixed(1)}"/>`; }).join('');
+  const gems = Array.from({ length: 6 }, (_, k) => { const a = k / 6 * Math.PI * 2, x = Math.cos(a) * 96, y = Math.sin(a) * 96; return `<rect x="${(x - 4).toFixed(1)}" y="${(y - 4).toFixed(1)}" width="8" height="8" transform="rotate(45 ${x.toFixed(1)} ${y.toFixed(1)})"/>`; }).join('');
+  return `<svg class="runes" viewBox="-130 -130 260 260" aria-hidden="true"><g class="r1" fill="none" stroke="currentColor"><circle r="126" stroke-width="1.2" stroke-dasharray="2 6"/><circle r="110" stroke-width="1" opacity=".55"/><g stroke-width="1.6">${ticks}</g></g>
+    <g class="r2"><circle r="96" fill="none" stroke="currentColor" stroke-width="2" stroke-dasharray="46 10 6 10" opacity=".85"/><g fill="currentColor">${gems}</g></g>
+    <g class="r3" fill="none" stroke="currentColor" stroke-width="1.2" opacity=".5"><polygon points="${P(82, 6, Math.PI / 6)}"/><polygon points="${P(82, 6)}"/><circle r="64" stroke-dasharray="1 5"/></g></svg>`;
+})();
+function bolts(n = 3) {   // jagged lightning strokes for the big moments
+  const P = () => { let x = 50 + (Math.random() - .5) * 80, y = -4, d = `M${x.toFixed(1)} ${y}`; while (y < 40) { y += 4 + Math.random() * 6; x += (Math.random() - .5) * 14; d += ` L${x.toFixed(1)} ${y.toFixed(1)}`; } return d; };
+  return `<svg class="bolts" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">${Array.from({ length: n }, (_, k) => { const d = P(); return `<g style="--d:${(k * .6 + Math.random() * .3).toFixed(2)}s"><path d="${d}" class="bg"/><path d="${d}" class="fg"/></g>`; }).join('')}</svg>`;
+}
+const BOLT1 = (() => { let x = 62, y = 0, d = 'M62 0'; [9, 7, 11, 8, 10, 9, 12].forEach((dy, k) => { y += dy; x += [-9, 6, -7, 8, -5, 7, -6][k]; d += ` L${x} ${y}`; }); return `<svg class="st-bolt" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path d="${d}" class="bg"/><path d="${d}" class="fg"/></svg>`; })();
+function aura(n = 80, col) {   // glowing motes rising up the screen
+  if (RM.matches) return;
+  try {
+    const c = document.createElement('canvas'), dpr = Math.min(2, devicePixelRatio || 1), W = innerWidth, H = innerHeight;
+    c.className = 'fx'; c.width = W * dpr; c.height = H * dpr; document.body.appendChild(c);
+    const x = c.getContext('2d'); x.scale(dpr, dpr);
+    const cols = col ? [col, '#ffffff', '#bfe3ff'] : ['#5aa9ff', '#3ad6ff', '#ffffff', '#8a5cff'];
+    const ps = Array.from({ length: n }, () => ({ x: W / 2 + (Math.random() - .5) * W, y: H * .5 + Math.random() * H * .6, vy: -(.7 + Math.random() * 2.4), vx: (Math.random() - .5) * .5, s: .8 + Math.random() * 2.2, c: cols[Math.random() * cols.length | 0], d: Math.random() * 700 }));
+    const t0 = performance.now(), T = 2800;
+    const f = t => {
+      const e = t - t0; x.clearRect(0, 0, W, H); x.globalCompositeOperation = 'lighter';
+      ps.forEach(p => {
+        if (e < p.d) return; p.x += p.vx; p.y += p.vy;
+        const a = Math.max(0, 1 - (e - p.d) / (T - p.d)); x.fillStyle = p.c;
+        x.globalAlpha = a; x.beginPath(); x.arc(p.x, p.y, p.s, 0, 7); x.fill();
+        x.globalAlpha = a * .22; x.beginPath(); x.arc(p.x, p.y, p.s * 3.2, 0, 7); x.fill();
+      });
+      if (e < T) requestAnimationFrame(f); else c.remove();
+    };
+    requestAnimationFrame(f);
+  } catch (e) { /* no canvas */ }
+}
 function buzz(p = 12) { try { if (navigator.vibrate && !RM.matches) navigator.vibrate(p); } catch (e) { } }
 let lastTap = null;
 addEventListener('pointerdown', e => { lastTap = { x: e.clientX, y: e.clientY, t: Date.now() }; }, true);
 function sparkle(x, y, n = 12, gold) {   // a small burst of bits + a ring, where something good happened
   if (RM.matches) return;
-  const cols = gold ? ['#ffc24a', '#ffe08a', '#fff4d0'] : ['#d4ff3a', '#ffc24a', '#f1f0e8', '#8be9ff'];
+  const cols = gold ? ['#ffc24a', '#ffe08a', '#fff4d0'] : ['#7cc4ff', '#3ad6ff', '#eaf2ff', '#8a5cff'];
   const ring = document.createElement('i'); ring.className = 'fxring' + (gold ? ' gold' : ''); ring.style.left = x + 'px'; ring.style.top = y + 'px'; document.body.appendChild(ring);
   ring.animate([{ transform: 'translate(-50%,-50%) scale(.2)', opacity: 1 }, { transform: 'translate(-50%,-50%) scale(1.5)', opacity: 0 }], { duration: 520, easing: 'cubic-bezier(.2,.8,.3,1)' }).onfinish = () => ring.remove();
   for (let k = 0; k < n; k++) {
@@ -562,7 +606,7 @@ function sparkle(x, y, n = 12, gold) {   // a small burst of bits + a ring, wher
 function bump(el, k = 1.25) { if (el && !RM.matches) el.animate([{ transform: 'scale(1)' }, { transform: `scale(${k})` }, { transform: 'scale(1)' }], { duration: 460, easing: 'cubic-bezier(.34,1.45,.64,1)' }); }
 function xpPop(n) {
   sound('coin');
-  const tgt = $('.hud-lv .rank') || $('.player .rank'), tr = tgt && tgt.getBoundingClientRect(), seen = tr && tr.width && tr.bottom > 0;
+  const tgt = $('.stage .rank') || $('.player .rank'), tr = tgt && tgt.getBoundingClientRect(), seen = tr && tr.width && tr.bottom > 0;
   const fresh = lastTap && Date.now() - lastTap.t < 4000;
   const x0 = fresh ? lastTap.x : innerWidth / 2, y0 = fresh ? lastTap.y : innerHeight * .45;
   const x1 = seen ? tr.left + tr.width / 2 : innerWidth / 2, y1 = seen ? tr.top + tr.height / 2 : -30;
@@ -1004,7 +1048,7 @@ const BASE_QUESTS = ['move', 'neck', 'protein', 'water', 'weigh'];
 
 // ================================================================== OPTIONAL PROGRAMS
 const PROGRAMS = [
-  { id: 'reset66', icon: 'target', name: 'إعادة ضبط الحياة', en: '66-Day Life Reset', days: 66, keep: 4, c: ['#d4ff3a', '#d4ff3a'],
+  { id: 'reset66', icon: 'target', name: 'إعادة ضبط الحياة', en: '66-Day Life Reset', days: 66, keep: 4, c: ['#5aa9ff', '#5aa9ff'],
     quests: ['move', 'neck', 'protein', 'water', 'weigh', 'sleep'],
     desc: 'دراسة من جامعة لندن (Lally وزمايلها، 2010) لقت إن العادة الجديدة بتاخد في المتوسط حوالي 66 يوم عشان تبقى تلقائية، والمدة بتفرق من شخص للتاني (من 18 لحد حوالي 254 يوم). وفوات يوم واحد مأثّرش، بس اللخبطة الكتير منعت العادة إنها تتبني. 6 مهام كل يوم بتبني جسمك وعاداتك مع بعض.',
     src: 'Lally وزمايلها 2010 (UCL) • منظمة الصحة العالمية 2020 • ISSN للبروتين 2017 • الأكاديمية الأمريكية لطب النوم 2015',
@@ -1081,7 +1125,7 @@ const BGOAL = {   // [label, how much one day adds, the daily quest that helps]
   noscreen: ['ليالي من غير موبايل', d => (recOf('checks')[d] || {}).noscreen ? 1 : 0, 'noscreen'],
   breaks: ['أيام 3 استراحات', d => (+recOf('breaks')[d] || 0) >= 3 ? 1 : 0, 'breaks'],
 };
-const BOSS_XP = 150, MAX_SHIELDS = 3;
+const BOSS_XP = 150, MAX_SHIELDS = 3, CHEST_XP = 50;
 // results that are slow to compute are kept until the next save (or the next day)
 let MEMO = { key: "" };
 function memo() { const k = today() + '|' + saveN; if (MEMO.key !== k) MEMO = { key: k, boss: {} }; return MEMO; }
@@ -1144,6 +1188,7 @@ function bossSheet() {
 // ================================================================== TITLES + STATS (attributes)
 const TITLES = [['all66', 'اتولد من جديد'], ['boss12', 'محدش يقدر عليه'], ['boss4', 'صياد الزعماء'], ['r50', 'مبيوقفش'], ['r33', 'نص الطريق'], ['p_posture30', 'رقبة حديد'], ['p_walk30', 'المشّاء'],
   ['p_sleep21', 'سيد النوم'], ['p_fuel14', 'وقوده نضيف'], ['r21', 'العادة بتتبني'], ['r7', 'أسبوع حديد'], ['r1', 'بدأ الرحلة'], ['first', 'أول خطوة']];
+const CLASSES = () => [L2('محارب', 'Warrior'), L2('عدّاء', 'Runner'), L2('حارس', 'Guardian'), L2('حكيم', 'Sage'), L2('فارس', 'Knight')];   // your class follows your strongest stat
 const playerTitle = () => { const t = TITLES.find(([id]) => S.trophies && S.trophies[id]); return t ? t[1] : 'لسه بادئ'; };
 function attrs(s) {
   const lv = (p, k) => { const l = 1 + Math.floor(p / k); return { l, f: (p % k) / k }; };
@@ -1161,10 +1206,10 @@ function gameStats() {   // extra numbers for XP, attributes, trophies
   const moveMin = Object.keys(S.logs).reduce((t, d) => t + (S.logs[d].cardio ? (+S.logs[d].cardioMin || 20) : 0), 0) + (S.acts || []).reduce((t, a) => t + (+a.min || 0), 0);
   const coolDays = Object.values(S.logs).filter(l => l.cool).length, weighDays = Object.keys(S.weights).length;
   const waterDays = Object.keys(S.food || {}).filter(d => foodOf(d).w >= waterTarget()).length, stepDays = Object.keys(S.steps || {}).filter(d => S.steps[d] >= STEPS_GOAL).length;
-  const bosses = bossWins().length, shieldsUsed = Object.keys(shields().used).length;
+  const bosses = bossWins().length, shieldsUsed = Object.keys(shields().used).length, chests = Object.keys(S.chests || {}).length;
   const breakXP = c('breaks').reduce((t, d) => t + Math.min(3, +S.breaks[d] || 0), 0) * BREAK_XP;
-  const xp = neckDays * NECK_XP + sleepDays * 15 + breakXP + painDays * 5 + nosugarDays * 10 + noscreenDays * 10 + keptAll * 30 + perfectAll * 20 + bosses * BOSS_XP + stepDays * 15;
-  return { bosses, shieldsUsed, neckDays, sleepDays, breakDays, painDays, nosugarDays, noscreenDays, keptAll, perfectAll, prog, sets, moveMin, coolDays, weighDays, waterDays, stepDays, gxp: xp };
+  const xp = neckDays * NECK_XP + sleepDays * 15 + breakXP + painDays * 5 + nosugarDays * 10 + noscreenDays * 10 + keptAll * 30 + perfectAll * 20 + bosses * BOSS_XP + stepDays * 15 + chests * CHEST_XP;
+  return { bosses, chests, shieldsUsed, neckDays, sleepDays, breakDays, painDays, nosugarDays, noscreenDays, keptAll, perfectAll, prog, sets, moveMin, coolDays, weighDays, waterDays, stepDays, gxp: xp };
 }
 
 // ================================================================== ANIMATION HELPERS
@@ -1173,7 +1218,7 @@ function burst(n = 80) {   // confetti-like particles in the app colors
     const c = document.createElement('canvas'), dpr = Math.min(2, devicePixelRatio || 1), W = innerWidth, H = innerHeight;
     c.className = 'fx'; c.width = W * dpr; c.height = H * dpr; document.body.appendChild(c);
     const x = c.getContext('2d'); x.scale(dpr, dpr);
-    const cols = ['#d4ff3a', '#f1f0e8', '#ffc24a', '#9d9f92'];
+    const cols = ['#4a9dff', '#3ad6ff', '#eaf2ff', '#ffc24a', '#8a5cff'];
     const ps = Array.from({ length: n }, () => ({ x: W / 2, y: H * .42, vx: (Math.random() - .5) * 11, vy: -Math.random() * 11 - 3, s: 3 + Math.random() * 5, c: cols[Math.random() * cols.length | 0], r: Math.random() * 6, vr: (Math.random() - .5) * .3 }));
     const t0 = performance.now();
     const f = t => {
@@ -1220,30 +1265,40 @@ function vToday() {
   const just = new Set(qs.filter(q => q.done && !lastDone.ids.has(q.id)).map(q => q.id));
   lastDone.ids = new Set(qs.filter(q => q.done).map(q => q.id));
   if (just.size) buzz();
-  const C = 2 * Math.PI * 42, pct = nDone / qs.length;
   const shb = shields().bal;
-  let h = `<div class="hud"><button class="hud-lv" data-go="trophies">${rankBadge(s.rank, 'xs')}<span class="hud-in"><b class="ltr">LV ${s.level}</b><span class="hxp"><i data-k="hxp" data-w="${Math.round(s.into / s.need * 100)}" style="width:0"></i></span></span></button>
-    <span class="hud-pill fire" title="ستريك">${ic('flame')}<b data-k="hst" data-count="${s.streak}">${s.streak}</b></span><span class="hud-pill shd" title="دروع">${ic('shield')}<b>${shb}</b></span></div>
-    <div class="hello"><span>${nice(t)}</span><b>RANK UP</b></div>`;
+  const power = s.level * 100 + attrs(s).reduce((a, x) => a + x[2].l, 0) * 25;
+  let h = `<div class="stage" style="--rc:${s.rank[3]}">
+    <button class="st-crest" data-go="trophies" aria-label="الرحلة">${BOLT1}<span class="st-plat">${RUNES}</span>${[0, 1, 2, 3, 4, 5].map(k => `<i class="st-mote" style="--k:${k}"></i>`).join('')}<span class="st-float">${rankBadge(s.rank, 'stg')}</span></button>
+    <div class="st-info"><span class="st-title">${playerTitle()}</span>
+      <b class="st-lv ltr"><small>LV</small>${s.level}</b>
+      <span class="st-cp">${ic('bolt')}${L2('القوة', 'Power')} <b class="ltr" data-k="cp" data-count="${power}">${power}</b></span>
+      <span class="st-pills"><span class="hud-pill fire" title="ستريك">${ic('flame')}<b data-k="hst" data-count="${s.streak}">${s.streak}</b></span><span class="hud-pill shd" title="دروع">${ic('shield')}<b>${shb}</b></span></span></div>
+    <div class="st-xp"><span class="hxp"><i data-k="hxp" data-w="${Math.round(s.into / s.need * 100)}" style="width:0"></i></span>
+      <span class="pc-xp"><span class="ltr">${s.into} / ${s.need} XP</span><span>${L2('للمستوى', 'to LV')} <span class="ltr">${s.level + 1}</span></span></span></div></div>`;
   if (!past && painAlert(t)) h += painCard();
-  const gt = !past && currentType(t);
-  if (gt && !realWorkout(t)) {
+  const gt = !past && currentType(t), hero = !!(gt && !realWorkout(t));
+  if (hero) {
     const plan = sessionPlan(t);
-    h += `<button class="gymhero" data-go="workout" style="--bg-img:url(${img(EX[plan[0].k] ? EX[plan[0].k].img : 'Leg_Press')})"><span class="gh-t"><small>${started(t) ? 'كمّل تمرين النهارده' : 'تمرين النهارده'}</small>
-      <b class="en">${LABEL[gt]}</b><span>${plan.length} تمارين • حوالي 60 دقيقة</span></span><span class="gh-go">${ic('play')}</span></button>`;
+    const gxp = setsPlanned(t) * XP.set + 3 * XP.step + XP.full;
+    h += `<button class="gymhero" data-go="workout" style="--bg-img:url(${img(EX[plan[0].k] ? EX[plan[0].k].img : 'Leg_Press')})">
+      <span class="gh-tag">${ic('bolt')}${started(t) ? L2('كمّل المهمة الرئيسية', 'Continue main quest') : L2('المهمة الرئيسية', 'Main quest')}</span><span class="gh-xp"><span class="ltr">+${gxp} XP</span></span>
+      <span class="gh-row"><span class="gh-t"><b class="en">${LABEL[gt]}</b><span>${plan.length} تمارين • حوالي 60 دقيقة</span></span><span class="gh-go">${ic('play')}</span></span></button>`;
   }
   if (weekOf(t) < 1) h += `<p class="small center" style="margin:10px 0 0">برنامج الجيم بيبدأ ${nice(S.start)}</p>`;
-  if (s.workouts >= 1 && !S.cloud && (!S.lastBackup || diffDays(t, S.lastBackup) >= 14))
-    h += `<div class="note warn"><span class="ic">${ic('save')}</span><span>بقالك أسبوعين من غير نسخة</span><button class="go" id="backupNow">احفظ</button></div>`;
   // quests
-  h += `<div class="qcard"><div class="qhead"><div class="qring"><svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="42" class="bgc" fill="none" stroke-width="9"/>
-      <circle cx="50" cy="50" r="42" class="fg" fill="none" stroke-width="9" stroke-linecap="round" stroke-dasharray="${C}" stroke-dashoffset="${C}" data-k="qring" data-off="${C * (1 - pct)}"/></svg>
-      <span><b>${nDone}</b>/${qs.length}</span></div>
-    <div class="qtt"><h3 style="margin:0">${past ? 'مهام ' + nice(d) : 'مهام النهارده'}</h3><div class="small">${nDone === qs.length ? 'خلّصت كل حاجة!' : `فاضلك ${qs.length - nDone} ${qs.length - nDone === 1 ? 'مهمة' : 'مهام'}`}</div></div>
-    <div class="qnav"><button class="iconbtn" id="qPrev" ${diffDays(t, d) >= 6 ? 'disabled' : ''} aria-label="اليوم اللي قبله">${ic('back')}</button><button class="iconbtn" id="qNext" ${past ? '' : 'disabled'} aria-label="اليوم اللي بعده">${ic('chev')}</button></div></div>
-    ${past ? `<div class="qpast">${ic('edit')}<span>بتسجّل ليوم فات</span><button id="qToday">رجوع للنهارده</button></div>` : ''}
-    ${qs.filter(q => !q.done || just.has(q.id)).map(q => questRow(q, just.has(q.id))).join('')}
-    ${(() => { const dn = qs.filter(q => q.done && !just.has(q.id)); return dn.length ? `<button class="qfold" id="qFold">${ic('check')}<span>خلصت ${dn.length}</span>${ic(showDone ? 'up' : 'down')}</button>${showDone ? dn.map(q => questRow(q)).join('') : ''}` : ''; })()}</div>`;
+  const allDone = nDone === qs.length;
+  h += `<div class="qcard"><div class="qhead2"><div><span class="kick">QUESTS</span><h3>${past ? 'مهام ' + nice(d) : L2('مهام اليوم', 'Daily quests')}</h3>
+      <small>${allDone ? ic('check') + L2('كلها خلصت! عاش', 'All cleared!') : past ? L2('بتسجّل ليوم فات', 'Logging a past day') : ic('clock') + `<span id="qTimer">${timeLeft()}</span>`}</small></div>
+      <b class="qcount ltr"><span>${nDone}</span>/${qs.length}</b></div>
+    <div class="qsegs">${qs.map((q, k) => `<i class="${k < nDone ? 'on' : ''} ${k === nDone - 1 && just.size ? 'new' : ''}"></i>`).join('')}</div>
+    ${past ? '' : (() => { const op = !!(S.chests || {})[d], rd = allDone && !op;
+      return `<button class="chest ${op ? 'open' : rd ? 'ready' : ''}" id="chestBtn"><span class="ch-ic">${CHEST}</span>
+        <span class="ch-t"><b>${op ? L2('الصندوق اتفتح', 'Chest opened') : L2('صندوق المكافأة', 'Reward chest')}</b><small>${op ? L2('صندوق جديد بكرة', 'A new chest tomorrow') : rd ? L2('جاهز! دوس وافتحه', 'Ready! Tap to open') : L2(`خلّص كل المهام • ${nDone}/${qs.length}`, `Clear all quests • ${nDone}/${qs.length}`)}</small></span>
+        <span class="ch-xp ltr">${op ? ic('check') : ''}+${CHEST_XP} XP</span></button>`; })()}
+    ${past ? `<div class="qpast">${ic('edit')}<span>${nice(d)}</span><button class="iconbtn" id="qPrev" ${diffDays(t, d) >= 6 ? 'disabled' : ''} aria-label="اليوم اللي قبله">${ic('back')}</button><button class="iconbtn" id="qNext" aria-label="اليوم اللي بعده">${ic('chev')}</button><button id="qToday">${L2('النهارده', 'Today')}</button></div>` : ''}
+    ${qs.filter(q => (!q.done || just.has(q.id)) && !(hero && q.id === 'move')).map(q => questRow(q, just.has(q.id))).join('')}
+    ${(() => { const dn = qs.filter(q => q.done && !just.has(q.id)); return dn.length ? `<button class="qfold" id="qFold">${ic('check')}<span>خلصت ${dn.length}</span>${ic(showDone ? 'up' : 'down')}</button>${showDone ? dn.map(q => questRow(q)).join('') : ''}` : ''; })()}
+    ${past ? '' : `<button class="qlate" id="qPrev">${ic('cal')}${L2('نسيت تسجّل امبارح؟', 'Forgot to log yesterday?')}</button>`}</div>`;
   { // quiet rows: boss of the week, running programs, Thursday message
     const b = bossOf(calWeek(t)), rows = [mrow('id="bossCard"', 'target', b.won ? `${b.name} • اتهزم ✓` : `زعيم الأسبوع: ${b.name}`, b.won ? '' : `HP ${b.hp}%`, `style="background:${b.won ? 'var(--acc)' : 'var(--hp)'};color:${b.won ? 'var(--on-acc)' : '#fff'}"`)];
     activePrograms().forEach(p => { const ps = progStats(p); rows.push(mrow(`data-go="prog:${p.id}"`, p.icon, p.name, `${ps.day} / ${p.days}`, `style="background:${p.c[0]};color:#121310"`)); });
@@ -1251,9 +1306,36 @@ function vToday() {
     h += `<div class="menu">${rows.join('')}</div>`;
   }
   h += actsBlock(d);
+  if (s.workouts >= 1 && !S.cloud && (!S.lastBackup || diffDays(t, S.lastBackup) >= 14))
+    h += `<div class="note warn"><span class="ic">${ic('save')}</span><span>بقالك أسبوعين من غير نسخة</span><button class="go" id="backupNow">احفظ</button></div>`;
   h += `<div class="morelinks"><button class="tlink" data-go="log">${ic('cal')}السجل</button><button class="tlink" id="addAct">${ic('plus')}سجّل نشاط</button>${!past && !currentType(d) ? `<button class="tlink" data-pick="${rotation(w)[0]}">${ic('dumbbell')}تمرين جيم إضافي</button>` : ''}</div>`;
   return h;
 }
+const CHEST = `<svg class="chestsvg" viewBox="0 0 64 58" aria-hidden="true">
+  <ellipse cx="32" cy="54" rx="26" ry="3.5" fill="rgba(0,0,0,.35)"/>
+  <rect x="6" y="25" width="52" height="28" rx="4" fill="#2b1f73"/><rect x="6" y="25" width="52" height="9" fill="#3a2b96"/>
+  <rect x="6" y="25" width="52" height="28" rx="4" fill="none" stroke="#ffc24a" stroke-width="3"/><rect x="27" y="25" width="10" height="28" fill="#ffc24a"/>
+  <g class="ch-lid"><path d="M6 26V18C6 11 11 6 18 6h28c7 0 12 5 12 12v8z" fill="#3d2ca3"/><path d="M10 18c0-5 4-8 9-8h26c5 0 9 3 9 8" fill="none" stroke="#6f5cff" stroke-width="2" opacity=".7"/>
+    <path d="M6 26V18C6 11 11 6 18 6h28c7 0 12 5 12 12v8z" fill="none" stroke="#ffc24a" stroke-width="3"/><rect x="27" y="6" width="10" height="20" fill="#ffc24a"/></g>
+  <rect class="ch-gem" x="25.5" y="22" width="13" height="13" rx="3" fill="#7fe0ff" stroke="#fff" stroke-width="1.5"/></svg>`;
+function openChest() {   // the chest shakes, the lid flies open, light pours out, +50 XP
+  const d = today(); S.chests = S.chests || {}; if (S.chests[d]) return;
+  S.chests[d] = 1; save();
+  const m = document.createElement('div'); m.className = 'modal scene chestscene';
+  m.innerHTML = `${bolts(2)}<div class="mbox big"><div class="lvup" style="--rc:#ffc24a"><i class="pillar"></i>${RUNES}<span class="bigchest">${CHEST}<i class="ch-light"></i></span></div>
+    <div class="mtt">${L2('صندوق المكافأة!', 'REWARD CHEST!')}</div><div class="ch-gain ltr">+${CHEST_XP} XP</div><div class="mss">${L2('خلّصت كل مهام النهارده. كده الأبطال بيعملوا.', 'Every daily quest cleared. That is how heroes do it.')}</div>
+    <button class="btn">${L2('خد المكافأة', 'Collect')}</button></div>`;
+  document.body.appendChild(m);
+  sound('chest'); buzz([20, 60, 20, 60, 20]);
+  setTimeout(() => { m.classList.add('opened'); aura(100, '#ffc24a'); sound('level'); buzz([60, 40, 120]); }, RM.matches ? 0 : 1150);
+  m.querySelector('.btn').addEventListener('click', () => { m.remove(); render(true); });
+}
+function timeLeft() {   // time until today's quests reset at midnight
+  const n = new Date(), m = new Date(n); m.setHours(24, 0, 0, 0);
+  const mins = Math.max(0, Math.round((m - n) / 60000)), hh = Math.floor(mins / 60), mm = mins % 60;
+  return hh ? L2(`فاضل ${hh} س ${mm} د`, `${hh}h ${mm}m left`) : L2(`فاضل ${mm} دقيقة`, `${mm}m left`);
+}
+let qTimerInt = null;
 function weighSheet(d) {
   sheet(`<h3 class="sh-t">${d === today() ? 'وزن النهارده' : 'وزن ' + nice(d)}</h3><p class="small">الصبح بعد الحمام وقبل الأكل</p>
     <div class="winput"><input id="wq" inputmode="decimal" placeholder="—" value="${S.weights[d] != null ? S.weights[d] : ''}"><button class="btn" id="wqs">حفظ</button></div>
@@ -1301,6 +1383,10 @@ BIND.today = () => {
   $$('[data-pick]').forEach(b => b.addEventListener('click', () => { getLog(d).w = b.dataset.pick; save(); go('workout'); }));
   const bc = $('#bossCard'); if (bc) bc.addEventListener('click', bossSheet);
   const bk = $('#backupNow'); if (bk) bk.addEventListener('click', exportData);
+  const cb = $('#chestBtn'); if (cb) cb.addEventListener('click', () => {
+    if (cb.classList.contains('ready')) openChest(); else if (!cb.classList.contains('open')) { buzz(); toast(L2('خلّص كل المهام الأول', 'Clear all quests first')); }
+  });
+  clearInterval(qTimerInt); qTimerInt = setInterval(() => { const el = $('#qTimer'); if (!el) { clearInterval(qTimerInt); return; } el.textContent = timeLeft(); }, 30000);
   const po = $('#painOk'); if (po) po.addEventListener('click', () => { S.painAck = today(); save(); render(true); });
   bindActs(d);
 };
@@ -1338,6 +1424,7 @@ function vProg(id) {
   else h += `<button class="btn" id="pStart" style="background:linear-gradient(135deg,${p.c[0]},${p.c[1]})">${ic('play')}${st && st.start ? 'ابدأ من جديد' : 'ابدأ البرنامج'}</button>`;
   return h;
 }
+BIND.trophies = () => fillPhotos();
 BIND.prog = id => {
   const d = today();
   $$('[data-q]').forEach(b => b.addEventListener('click', () => doQuest(b.dataset.q, d)));
@@ -1358,9 +1445,10 @@ function vJourney(sub) {
       <span class="pgo">${on ? ic('chev') : 'ابدأ'}</span></button>`;
   }).join('');
   if (sub === 'cups') {
-    const tro = t => `<div class="trophy ${S.trophies && S.trophies[t[0]] ? 'on' : ''}"><div class="ti">${ic(TROPHY_IC[t[0]] || 'trophy')}</div><b>${t[2]}</b><span>${t[3]}</span></div>`;
+    const tro = t => { const on = S.trophies && S.trophies[t[0]], i = TROPHY_IC[t[0]] || 'trophy';
+      return `<div class="trophy hex ${on ? 'on' : ''}" style="--tc:${TROPHY_COL[i] || '#ffc24a'}"><div class="ti"><i class="hx">${on ? ic(i) : '<b>?</b>'}</i></div><b>${on ? t[2] : '???'}</b><span>${t[3]}</span></div>`; };
     const earned = TROPHIES.filter(t => S.trophies && S.trophies[t[0]]), locked = TROPHIES.filter(t => !(S.trophies && S.trophies[t[0]]));
-    return back('الكؤوس', `<span class="chip">${got} / ${TROPHIES.length}</span>`) + (earned.length ? `<div class="tgrid">${earned.map(tro).join('')}</div>` : '')
+    return back('الكؤوس', `<span class="chip">${got} / ${TROPHIES.length}</span>`) + `<div class="tprog"><span>${L2(`فتحت ${got} من ${TROPHIES.length} إنجاز`, `You unlocked ${got} of ${TROPHIES.length} achievements`)}</span><div class="xpbar"><i data-w="${Math.round(got / TROPHIES.length * 100)}" style="width:0"></i></div></div>` + (earned.length ? `<div class="tgrid">${earned.map(tro).join('')}</div>` : '')
       + `<h2>الجاي</h2><div class="tgrid">${locked.map(tro).join('')}</div>`;
   }
   if (sub === 'stats') return back('قدراتك') + `<div class="card attrs">${attrs(s).map(([n, i, a]) => `<div class="attr"><span class="ai">${ic(i)}</span><b>${n}</b>
@@ -1368,13 +1456,22 @@ function vJourney(sub) {
     <p class="small center">بتزيد من اللي بتعمله بجد: التمرين والمشي والأكل والنوم والرقبة.</p>`;
   if (sub === 'ranks') return back('الرتب') + `<div class="card"><div class="ranks">${RANKS.map(r => `<div>${rankBadge(r, 'sm' + (r[1] === s.rank[1] ? ' cur' : ''))}<span>${r[2]}</span><small>LV ${r[0]}</small></div>`).join('')}</div></div>`;
   if (sub === 'xp') return back('إزاي تجمع XP') + `<div class="card">${[['كل مجموعة', 10], ['الإحماء • المشي • الإطالات', 20], ['تمرين كامل', 100], ['رقم قياسي', 25],
-    ['روتين الرقبة أو الضهر', 50], ['كل استراحة وضعية (لحد 3 في اليوم)', 10], ['مجموعة تسخين', 5], ['نوم 7 ساعات', 15], ['يوم اتحسب في برنامج', 30], ['يوم مثالي', 20], ['هزيمة زعيم الأسبوع', 150], ['يوم 7,000 خطوة', 15], ['أي نشاط: كل 3 دقايق', 2],
+    ['روتين الرقبة أو الضهر', 50], ['كل استراحة وضعية (لحد 3 في اليوم)', 10], ['مجموعة تسخين', 5], ['نوم 7 ساعات', 15], ['يوم اتحسب في برنامج', 30], ['يوم مثالي', 20], ['هزيمة زعيم الأسبوع', 150], [L2('صندوق المكافأة (كل مهام اليوم)', 'Reward chest (all daily quests)'), 50], ['يوم 7,000 خطوة', 15], ['أي نشاط: كل 3 دقايق', 2],
     ['تسجيل الوزن', 10], ['هدف البروتين', 20], ['هدف المية', 10], ['المقاسات', 50], ['صورة تقدّم', 20], ['رسالة الأسبوع', 30]].map(([a, b]) => `<div class="xprow"><span>${a}</span><b>+${b}</b></div>`).join('')}</div>`;
   const act = activePrograms().length, top = attrs(s).reduce((a, x) => x[2].l > a[2].l ? x : a);
-  return header('الرحلة') + `<div class="hero-rank">${rankBadge(s.rank, 'big')}
-    <div class="lv">LV <span data-k="lv" data-count="${s.level}">0</span></div><div class="ptitle2">«${playerTitle()}»</div>
-    <div class="xpbar" style="margin-top:14px"><i data-w="${Math.round(s.into / s.need * 100)}" style="width:0"></i></div>
-    <div class="xpt"><span class="ltr">${s.into} / ${s.need} XP</span>${nextRank ? ` • الرتبة ${nextRank[1]} عند مستوى ${nextRank[0]}` : ' • أعلى رتبة'}</div></div>
+  const lastP = (S.photos || []).slice(-1)[0], at = attrs(s), cls = CLASSES()[Math.max(0, at.findIndex(x => x[0] === top[0]))], power = s.level * 100 + at.reduce((a, x) => a + x[2].l, 0) * 25;
+  const nm = (S.profile && S.profile.name) || s.rank[2];
+  return header('الرحلة') + `<div class="hcard" style="--rc:${s.rank[3]}"><span class="kick">HERO CARD</span>
+    <div class="hc-portrait ${lastP ? 'photo' : ''}">${lastP ? `<img class="hc-img" data-pid="${lastP.id}" alt="">` : `<span class="st-plat">${RUNES}</span>${[0, 1, 2, 3, 4, 5].map(k => `<i class="st-mote" style="--k:${k}"></i>`).join('')}<span class="st-float">${rankBadge(s.rank, 'big')}</span>`}
+      ${BOLT1}${lastP ? `<span class="hc-badge">${rankBadge(s.rank, 'sm')}</span>` : `<button class="hc-add" data-go="progress" data-ptab="photos">${ic('camera')}${L2('حط صورتك هنا', 'Add your photo')}</button>`}</div>
+    <div class="hc-name"><b>${esc(nm)}</b><span>«${playerTitle()}»</span></div>
+    <div class="hc-stats"><span><small>RANK</small><b style="color:${s.rank[3]}">${s.rank[1]}</b></span><span><small>LEVEL</small><b data-k="lv" data-count="${s.level}">0</b></span><span><small>STREAK</small><b>${s.streak}</b></span></div>
+    <div class="xpbar"><i data-w="${Math.round(s.into / s.need * 100)}" style="width:0"></i></div>
+    <div class="xpt"><span class="ltr">${s.into} / ${s.need} XP</span>${nextRank ? ` • الرتبة ${nextRank[1]} عند مستوى ${nextRank[0]}` : ' • أعلى رتبة'}</div>
+    <div class="hc-info">${[[L2('الكلاس', 'Class'), cls], [L2('اليوم', 'Day'), `<span class="ltr">${diffDays(today(), firstDay()) + 1}</span>`], [L2('الوزن', 'Weight'), s.latest != null ? `<span class="ltr">${fmt(s.latest)} kg</span>` : '—'],
+      [L2('القوة', 'Power'), `<span class="ltr">${power}</span>`], [L2('الهدف', 'Target'), S.profile && S.profile.goal12 ? `<span dir="auto">${esc(S.profile.goal12)}</span>` : '—'], [L2('الكؤوس', 'Trophies'), `<span class="ltr">${got} / ${TROPHIES.length}</span>`]]
+      .map(([a, b]) => `<span><small>${a}</small><b>${b}</b></span>`).join('')}</div>
+    <button class="stat5" data-go="trophies:stats">${attrs(s).map(([n, i, a]) => `<span><i>${ic(i)}</i><b class="ltr">${a.l}</b><small>${n}</small></span>`).join('')}</button></div>
     <div class="menu">${mrow('data-go="trophies:programs"', 'target', 'البرامج', act ? `${act} شغالة` : '')}${mrow('data-go="trophies:cups"', 'trophy', 'الكؤوس', `${got} / ${TROPHIES.length}`)}
     ${mrow('data-go="trophies:stats"', 'chart', 'قدراتك', `${top[0]} • LV ${top[2].l}`)}${mrow('data-go="trophies:ranks"', 'layers', 'الرتب', `${s.rank[1]} • ${s.rank[2]}`)}${mrow('data-go="trophies:xp"', 'bolt', 'إزاي تجمع XP')}</div>`;
 }
@@ -1529,6 +1626,35 @@ function pStrength() {
       <span class="stx"><b class="ltr">${esc(e.name)}</b><small>${best != null ? `<span class="ltr">${fmt(first)} → ${fmt(best)} kg</span>` : 'وزن الجسم'} • ${hs.length} ${hs.length === 1 ? 'جلسة' : hs.length <= 10 ? 'جلسات' : 'جلسة'}</small></span>
       <span class="stc">${kgs.length >= 2 ? lineChart(kgs, 40, true) : ''}</span></button>`;
   }).join('');
+}
+const EXR = [['E', 0, '#7a84a8'], ['D', 1.1, '#35d49a'], ['C', 1.25, '#4fb3ff'], ['B', 1.5, '#9d7bff'], ['A', 1.75, '#ffb43d'], ['S', 2, '#ff4d6d']];
+function exRank(k) {
+  const m = memo(); m.xr = m.xr || {}; if (k in m.xr) return m.xr[k];
+  const hs = exHistory(k).filter(x => x.kg != null && x.kg > 0); let res = null;
+  if (hs.length) {
+    const base = hs[0].kg, best = Math.max(...hs.map(x => x.kg)), r = best / base; let i = 0;
+    EXR.forEach((x, j) => { if (r >= x[1] - 1e-9) i = j; });
+    const at = j => Math.ceil(base * EXR[j][1] / 2.5) * 2.5, nx = EXR[i + 1] ? { r: EXR[i + 1], kg: at(i + 1) } : null;
+    res = { i, r: EXR[i], base, best, next: nx, pct: nx ? Math.max(0, Math.min(100, Math.round((best - base * Math.max(1, EXR[i][1])) / (nx.kg - base * Math.max(1, EXR[i][1])) * 100))) : 100 };
+  }
+  return (m.xr[k] = res);
+}
+const xrHex = (L, c, cls = '') => `<i class="xrhex ${cls}" style="--c:${c}"><b>${L}</b></i>`;
+const xrChip = k => { const r = exRank(k); return r ? `<i class="xrchip" style="--c:${r.r[2]}">${xrHex(r.r[0], r.r[2], 'xs')}${L2('رتبتك', 'Rank')}</i>` : ''; };
+function exRankCard(k) {
+  const r = exRank(k); if (!r) return '';
+  return `<div class="exrank" style="--c:${r.r[2]}">${xrHex(r.r[0], r.r[2], 'lg')}<div class="xr-t"><small>${L2('رتبتك في التمرين ده', 'Your rank on this exercise')}</small>
+    <b>${r.next ? L2(`الرتبة ${r.next.r[0]} عند <span class="ltr">${fmt(r.next.kg)} kg</span>`, `Rank ${r.next.r[0]} at <span class="ltr">${fmt(r.next.kg)} kg</span>`) : L2('أعلى رتبة! S', 'Top rank! S')}</b>
+    <div class="xr-bar"><i style="width:${r.pct}%"></i></div><span class="ltr">${L2('أحسن وزن', 'Best')} ${fmt(r.best)} kg • ${L2('البداية', 'Start')} ${fmt(r.base)} kg</span></div>
+    <div class="xr-row">${EXR.map((x, j) => xrHex(x[0], x[2], j === r.i ? 'cur' : j < r.i ? 'on' : '')).join('')}</div></div>`;
+}
+function rankBanner(k, r, wait = 0) {   // a quick banner when one exercise ranks up
+  setTimeout(() => {
+    const el = document.createElement('div'); el.className = 'rkban'; el.style.setProperty('--c', r.r[2]);
+    el.innerHTML = `${xrHex(r.r[0], r.r[2], 'md')}<span><small>RANK UP</small><b class="ltr">${esc(exInfo(k).name)}</b></span><em class="ltr">${EXR[r.i - 1] ? EXR[r.i - 1][0] : ''} → ${r.r[0]}</em>`;
+    document.body.appendChild(el); sound('rankup'); buzz([20, 40, 60]);
+    setTimeout(() => el.classList.add('out'), 2700); setTimeout(() => el.remove(), 3100);
+  }, wait);
 }
 function strengthCard(k) {
   const hs = exHistory(k); if (!hs.length) return '';
@@ -1715,7 +1841,9 @@ function vFlow(arg) {
   if (st.id === 'cool') return moves('الإطالات', 'حوالي 8 دقايق • اثبت في كل إطالة 30 ثانية واتنفس ببطء، من غير هز • ' + xpT(20), COOL, 'cool', 'خلصت الإطالات');
   if (st.id === 'done') {
     const exs = steps.filter(x => x.id === 'ex'), tp = (S.photos || []).filter(p => p.d === d).pop();
-    return h + `<div class="burst">${ic('trophy')}</div><h1 class="center">المهمة خلصت!</h1>
+    const pc = setsDoneOn(d) / (setsPlanned(d) || 1), st3 = ['warm', 'cardio', 'cool'].filter(k => log[k]).length;
+    const grade = isFull(d) ? 'S' : pc >= .85 && st3 >= 2 ? 'A' : pc >= .6 ? 'B' : 'C';
+    return h + `<div class="grade g${grade}"><small>${L2('تقييم المهمة', 'MISSION GRADE')}</small><b class="ltr">${grade}</b></div><h1 class="center">المهمة خلصت!</h1>
       <div class="bigxp ltr">+<span data-count="${dayXP(d)}">0</span> XP</div><div style="margin-top:14px">${playerBar(stats())}</div>
       ${tp ? `<h2>صورة النهارده</h2><img class="photo tall" data-pid="${tp.id}" data-photo="${tp.id}" alt="">`
         : photoBtn('phDone', 'gold', 'صوّر نفسك • ' + xpT(20))}
@@ -1796,7 +1924,7 @@ BIND.flow = arg => {
     $('#cardioDone').addEventListener('click', () => { log.cardio = 1; log.cardioMin = Math.round(num(cin.value) || cardioFor(progWeek(d))[0]); save(); next(); });
   }
   if (st.id === 'done') {
-    if (!CELEB.has(d)) { CELEB.add(d); setTimeout(() => { burst(140); buzz([40, 60, 40]); }, 300); }
+    if (!CELEB.has(d)) { CELEB.add(d); if (!RM.matches) QHOLD = Date.now() + 2700; setTimeout(() => { sound('slam'); buzz([80, 40, 40]); const g = $('.grade'); if (g) g.classList.add('hit'); }, RM.matches ? 0 : 1080); setTimeout(() => { burst(110); aura(70); }, RM.matches ? 0 : 1150); }
     fillPhotos(); bindPhotoInput('phDone', () => render(true));
     $$('[data-photo]').forEach(el => el.addEventListener('click', () => viewPhoto(el.dataset.photo)));
   }
@@ -2186,7 +2314,7 @@ let libTab = 'legs';
 function mLibrary() {   // all exercises, one muscle group per tab
   const g = MUSCLES.find(x => x[0] === libTab) || MUSCLES[0];
   return segs('libtabs', g[0], MUSCLES.map(([v, l]) => [v, l])) + `<div class="card flush">${byLevel(g[2].filter(k => EX[k])).map(k => `<button class="exrow${isOpenEx(k) ? '' : ' locked'}" data-go="exi:${k}">
-    <img loading="lazy" decoding="async" src="${img(EX[k].img)}" alt=""><div class="n"><b>${EX[k].name}</b><span>${EX[k].ar}</span><span class="lvrow">${lvChip(k)}${isOpenEx(k) ? '' : lockChip(k)}${lastPill(k)}</span></div><span class="muted">${ic('chev')}</span></button>`).join('')}</div>
+    <img loading="lazy" decoding="async" src="${img(EX[k].img)}" alt=""><div class="n"><b>${EX[k].name}</b><span>${EX[k].ar}</span><span class="lvrow">${lvChip(k)}${isOpenEx(k) ? '' : lockChip(k)}${xrChip(k)}${lastPill(k)}</span></div><span class="muted">${ic('chev')}</span></button>`).join('')}</div>
     <p class="small lvnote">${L2('المستوى محسوب من الحاجات اللي بتصعّب التمرين حسب الأبحاث: أوزان حرة، أكتر من مفصل، توازن على ناحية، ووزن جسمك (ACSM 2009 و Behm & Anderson 2006)، ومعاها تقييم قاعدة بيانات free-exercise-db. المتوسط بيفتح في رتبة D والمتقدم في رتبة C. تمارين برنامجك مفتوحة دايمًا.',
       'Levels count what research says makes an exercise harder: free weights, more than one joint, balance on one side, and your body weight (ACSM 2009, Behm & Anderson 2006), plus the free-exercise-db rating. Intermediate opens at rank D, advanced at rank C. Exercises in your program are always open.')}</p>`;
 }
@@ -2241,10 +2369,11 @@ BIND.edit = () => {
 };
 function vExi(k) {
   const e = exInfo(k), back = `<button class="back" data-go="${exiFrom}">${ic('back')}رجوع</button>`;
-  if (!EX[k]) return back + media(null, esc(e.name), e.ar, 'big') + lastLine(k) + (strengthCard(k) || '<p class="small center">لسه مفيش جلسات</p>');   // your own exercise
+  if (!EX[k]) return back + media(null, esc(e.name), e.ar, 'big') + lastLine(k) + exRankCard(k) + (strengthCard(k) || '<p class="small center">لسه مفيش جلسات</p>');   // your own exercise
   return `${back}
     ${media(e.img, e.name, e.ar + ' • ' + e.machine, 'big').replace('<span class="chip glass cap">', lvChip(k) + '<span class="chip glass cap">')}
     ${lastLine(k)}
+    ${exRankCard(k)}
     ${strengthCard(k)}
     <div class="tiles" style="grid-template-columns:1fr 1fr"><div class="tile"><b>${nr(e.sets)}</b><span>مجموعات</span></div><div class="tile"><b>${nr(e.rest)}</b><span>راحة</span></div></div>
     ${isOpenEx(k) ? '' : `<div class="callout lockcall">${ic('lock')}<span>${L2(`مقفول لحد رتبة ${lockRank(k)[1]} (مستوى ${UNLOCK[lvOf(k)]}). ابني الأساس بتمارين أسهل الأول، وهو هيفتح لوحده.`, `Locked until rank ${lockRank(k)[1]} (level ${UNLOCK[lvOf(k)]}). Build the base with easier exercises first; it opens by itself.`)}</span></div>`}
@@ -2475,6 +2604,13 @@ function tone(freq, at, dur, vol, type = 'sine') {
   g.gain.setValueAtTime(0.0001, at); g.gain.exponentialRampToValueAtTime(vol, at + 0.012); g.gain.exponentialRampToValueAtTime(0.0001, at + dur);
   o.connect(g).connect(actx.destination); o.start(at); o.stop(at + dur + 0.03);
 }
+function sweep(f0, f1, at, dur, vol) {
+  const o = actx.createOscillator(), g = actx.createGain(), lp = actx.createBiquadFilter();
+  o.type = 'sawtooth'; o.frequency.setValueAtTime(f0, at); o.frequency.exponentialRampToValueAtTime(f1, at + dur);
+  lp.type = 'lowpass'; lp.frequency.setValueAtTime(500, at); lp.frequency.exponentialRampToValueAtTime(4200, at + dur);
+  g.gain.setValueAtTime(0.0001, at); g.gain.exponentialRampToValueAtTime(vol, at + dur * 0.85); g.gain.exponentialRampToValueAtTime(0.0001, at + dur + 0.08);
+  o.connect(lp).connect(g).connect(actx.destination); o.start(at); o.stop(at + dur + 0.12);
+}
 function flash() { const f = document.createElement('div'); f.className = 'flash'; document.body.appendChild(f); setTimeout(() => f.remove(), 700); }
 function sound(kind) {
   if (kind === 'done') { flash(); if (navigator.vibrate) navigator.vibrate([250, 120, 250]); }
@@ -2486,8 +2622,18 @@ function sound(kind) {
     else if (kind === 'go') { tone(880, t, 0.16, 0.55); tone(1320, t + 0.15, 0.22, 0.55); }
     else if (kind === 'side') { tone(988, t, 0.12, 0.5); tone(988, t + 0.18, 0.12, 0.5); }
     else if (kind === 'next') { tone(784, t, 0.14, 0.5); tone(1047, t + 0.14, 0.2, 0.5); }
-    else if (kind === 'coin') { tone(1319, t, 0.07, 0.35, 'square'); tone(1976, t + 0.07, 0.16, 0.3, 'square'); }
-    else if (kind === 'level') [[523, 0], [659, 0.1], [784, 0.2], [1047, 0.3], [1319, 0.42]].forEach(([f, d], k) => tone(f, t + d, k === 4 ? 0.45 : 0.14, 0.5, 'triangle'));
+    else if (kind === 'coin') { tone(1568, t, 0.09, 0.3, 'triangle'); tone(2349, t + 0.06, 0.26, 0.22); }
+    else if (kind === 'rankup') { tone(784, t, 0.1, 0.4, 'triangle'); tone(1047, t + 0.08, 0.1, 0.4, 'triangle'); tone(1568, t + 0.16, 0.4, 0.35, 'triangle'); tone(2093, t + 0.2, 0.5, 0.08); }
+    else if (kind === 'chest') [0, 0.36, 0.72].forEach((d, k) => { tone(160 + k * 30, t + d, 0.09, 0.6, 'square'); tone(90, t + d, 0.12, 0.5); });
+    else if (kind === 'slam') { tone(60, t, 0.6, 0.85); tone(120, t, 0.35, 0.5, 'triangle'); tone(1568, t + 0.05, 0.5, 0.12); tone(2093, t + 0.12, 0.6, 0.08); }
+    else if (kind === 'level' || kind === 'rank') {
+      const R = kind === 'rank';
+      sweep(130, R ? 1300 : 900, t, 0.55, 0.13);   // power charging up
+      tone(55, t + 0.52, 1.2, 0.75); tone(110, t + 0.52, 0.9, 0.45);   // impact
+      const ch = R ? [[440, 0], [554, 0.08], [659, 0.16], [880, 0.24], [1109, 0.32], [1319, 0.4]] : [[523, 0], [659, 0.09], [784, 0.18], [1047, 0.27]];
+      ch.forEach(([f, d], k) => tone(f, t + 0.54 + d, k === ch.length - 1 ? 1.2 : 0.5, 0.32, 'triangle'));
+      tone(2093, t + 0.95, 1.3, 0.07); tone(2637, t + 1.05, 1.1, 0.05);   // shimmer
+    }
     else if (kind === 'done') [[784, 0], [988, 0.13], [1319, 0.26], [784, 0.6], [988, 0.73], [1319, 0.86]].forEach(([f, d], k) => tone(f, t + d, k % 3 === 2 ? 0.4 : 0.16, 0.65));
   } catch (e) { /* no audio */ }
 }
@@ -2531,7 +2677,7 @@ function notifCard() {
     <button class="tlink muted" id="nOff" style="width:100%;justify-content:center">${ic('x')}وقّف كل الإشعارات</button>
     <div class="small ltr" id="nStatus" style="text-align:center;font-size:11.5px"></div></div></details></div>`;
 }
-const APP_VERSION = '2026.12.02-o';
+const APP_VERSION = '2026.12.02-p';
 // send a short error report to the push server (no personal data), so problems on the phone can be found
 function report(step, e, info = '') {
   if (!self.PUSH_URL) return;
