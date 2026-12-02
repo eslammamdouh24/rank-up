@@ -613,26 +613,6 @@ const DATA = {
    "neck": "راسك مسنودة على المسند ومتزقش بيها.",
    "alt": "Leg Press"
   },
-  "seatcurl": {
-   "name": "Seated Leg Curl",
-   "ar": "خلفية الفخذ وأنت قاعد",
-   "img": "Seated_Leg_Curl",
-   "machine": "Seated Leg Curl Machine",
-   "muscles": "الفخذ الخلفي",
-   "sets": "3 × 10–12",
-   "rest": "60 ث",
-   "steps": [
-    "ظبّط المسند فوق ركبك والمسند التاني فوق الكعب.",
-    "اسحب رجلك لتحت ولورا لآخر مدى.",
-    "ارجع ببطء."
-   ],
-   "avoid": [
-    "الوسط يترفع من الكرسي",
-    "الرجوع بسرعة"
-   ],
-   "neck": "",
-   "alt": "Hamstring Curl Machine"
-  },
   "rdl": {
    "name": "Dumbbell Romanian Deadlift",
    "ar": "رفعة رومانية بالدمبل",

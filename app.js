@@ -14,12 +14,12 @@ const ALT = {
   pulldown: 'vbar', vbar: 'pulldown', backext: 'bridge', bridge: 'backext', triceps: 'triext', triext: 'triceps',
   curl: 'dbcurl', dbcurl: 'curl', legext: 'legpress',
   calfpress: 'legpress', splitsquat: 'goblet', dbrow: 'machinerow', inclinedb: 'chestpress', pecfly: 'dbbench', hammer: 'dbcurl', sapull: 'vbar',
-  hack: 'legpress', seatcurl: 'legcurl', rdl: 'backext', stepup: 'splitsquat', abductor: 'bridge', adductor: 'abductor', seatcalf: 'calfpress', onearmcable: 'row',
+  hack: 'legpress', rdl: 'backext', stepup: 'splitsquat', abductor: 'bridge', adductor: 'abductor', seatcalf: 'calfpress', onearmcable: 'row',
   assistpull: 'pulldown', rearcable: 'revfly', inclinerow: 'machinerow', underpull: 'pulldown', crossover: 'pecfly', pushup: 'chestpress', inclinemach: 'chestpress',
   dbfly: 'pecfly', dipmach: 'triext', preacher: 'curl', ezcurl: 'dbcurl', revpush: 'triceps', pallof: 'deadbug', sideplank: 'plank', revcrunch: 'deadbug',
 };
 // variety: from week 3, every second week uses a variant for the same muscle (same sets and reps); days before this update keep their original plan
-const VARIANT = { legpress: 'hack', legcurl: 'seatcurl', splitsquat: 'stepup', calfpress: 'seatcalf', chestpress: 'inclinemach', pecfly: 'crossover', row: 'onearmcable',
+const VARIANT = { legpress: 'hack', legcurl: 'lyingcurl', splitsquat: 'stepup', calfpress: 'seatcalf', chestpress: 'inclinemach', pecfly: 'crossover', row: 'onearmcable',
   machinerow: 'inclinerow', pulldown: 'underpull', revfly: 'rearcable', triceps: 'revpush', curl: 'preacher', plank: 'sideplank', deadbug: 'pallof', backext: 'rdl', dbcurl: 'ezcurl', triext: 'dipmach' };
 const VARIANT_FROM = '2026-12-03';
 
@@ -481,7 +481,7 @@ function award() {
   S.lastXP = s.xp;
   if (s.level > S.seenLevel) {
     const r = rankOf(s.level), old = rankOf(S.seenLevel);
-    QUEUE.push(r[1] !== old[1] ? { badge: r, t: 'رتبة جديدة!', sub: `رتبة ${r[1]} • ${r[2]}` } : { lv: 1, t: '<span class="ltr">LEVEL UP</span>', sub: 'وصلت مستوى ' + s.level });
+    QUEUE.push(r[1] !== old[1] ? { badge: r, t: 'رتبة جديدة!', sub: `رتبة ${r[1]} • ${r[2]}` } : { lv: 1, from: S.seenLevel, to: s.level, t: '<span class="ltr">LEVEL UP</span>', sub: 'وصلت مستوى ' + s.level });
     S.seenLevel = s.level;
   }
   PROGRAMS.forEach(p => {   // finished programs + "day counted" celebrations
@@ -506,18 +506,55 @@ function showQueue() {
   const items = QUEUE.splice(0), q = items[0], m = document.createElement('div');
   m.className = 'modal';
   const big = items.some(x => x.lv || x.badge);
-  const top = q.badge ? rankBadge(q.badge, 'big') : q.lv ? `<div class="memo lv">${ic('up')}</div>` : q.ico ? `<div class="memo hi">${ic(q.ico)}</div>` : `<div class="memo">${q.e || ''}</div>`;
+  const top = q.badge ? `<div class="lvup">${rankBadge(q.badge, 'big')}</div>` : q.lv ? `<div class="lvup"><div class="lvnum ltr"><small>LV</small><b>${q.from != null ? q.from : q.to}</b></div></div>` : q.ico ? `<div class="memo hi">${ic(q.ico)}</div>` : `<div class="memo">${q.e || ''}</div>`;
   const body = items.length === 1 ? `<div class="mtt">${q.t}</div><div class="mss">${q.sub}</div>`
     : `<div class="mtt">${items.length} حاجات جديدة</div><div class="mlist">${items.map(x => `<div class="mli">${x.ico ? ic(x.ico) : ic('up')}<span><b>${x.t}</b><small>${x.sub}</small></span></div>`).join('')}</div>`;
-  m.innerHTML = `<div class="mbox">${top}${body}<button class="btn">تمام</button></div>`;
+  m.innerHTML = `<div class="mbox ${big ? 'big' : ''}">${top}${body}<button class="btn">تمام</button></div>`;
   m.querySelector('button').addEventListener('click', () => { m.remove(); showQueue(); });
   document.body.appendChild(m);
-  if (big) burst();
+  if (big) {
+    burst(); sound('level'); buzz([30, 60, 30, 60, 80]);
+    const nb = m.querySelector('.lvnum b');
+    if (nb && q.from != null && q.to > q.from) {   // the old level ticks up to the new one
+      let v = q.from; const step = () => { v++; nb.textContent = v; bump(nb, 1.35); if (v < q.to) setTimeout(step, 260); };
+      setTimeout(step, RM.matches ? 0 : 450);
+    }
+  } else sound('coin');
 }
-function buzz() { try { if (navigator.vibrate && !RM.matches) navigator.vibrate(12); } catch (e) { } }
+function buzz(p = 12) { try { if (navigator.vibrate && !RM.matches) navigator.vibrate(p); } catch (e) { } }
+let lastTap = null;
+addEventListener('pointerdown', e => { lastTap = { x: e.clientX, y: e.clientY, t: Date.now() }; }, true);
+function sparkle(x, y, n = 12, gold) {   // a small burst of bits + a ring, where something good happened
+  if (RM.matches) return;
+  const cols = gold ? ['#ffc24a', '#ffe08a', '#fff4d0'] : ['#d4ff3a', '#ffc24a', '#f1f0e8', '#8be9ff'];
+  const ring = document.createElement('i'); ring.className = 'fxring' + (gold ? ' gold' : ''); ring.style.left = x + 'px'; ring.style.top = y + 'px'; document.body.appendChild(ring);
+  ring.animate([{ transform: 'translate(-50%,-50%) scale(.2)', opacity: 1 }, { transform: 'translate(-50%,-50%) scale(1.5)', opacity: 0 }], { duration: 520, easing: 'cubic-bezier(.2,.8,.3,1)' }).onfinish = () => ring.remove();
+  for (let k = 0; k < n; k++) {
+    const p = document.createElement('i'); p.className = 'spk'; p.style.background = cols[k % cols.length];
+    p.style.left = x + 'px'; p.style.top = y + 'px'; document.body.appendChild(p);
+    const a = (k / n) * Math.PI * 2 + Math.random() * .5, d = 30 + Math.random() * 40;
+    p.animate([{ transform: 'translate(-50%,-50%) rotate(0) scale(1)', opacity: 1 },
+      { transform: `translate(calc(-50% + ${Math.cos(a) * d}px), calc(-50% + ${Math.sin(a) * d}px)) rotate(${Math.random() * 360}deg) scale(0)`, opacity: 1 }],
+      { duration: 560 + Math.random() * 260, easing: 'cubic-bezier(.15,.85,.3,1)' }).onfinish = () => p.remove();
+  }
+}
+function bump(el, k = 1.25) { if (el && !RM.matches) el.animate([{ transform: 'scale(1)' }, { transform: `scale(${k})` }, { transform: 'scale(1)' }], { duration: 460, easing: 'cubic-bezier(.34,1.45,.64,1)' }); }
 function xpPop(n) {
-  const el = document.createElement('div'); el.className = 'xp-pop'; el.innerHTML = `${ic('bolt')}+${n} XP`; document.body.appendChild(el);
-  setTimeout(() => el.remove(), 1500);
+  sound('coin');
+  const tgt = $('.hud-lv .rank') || $('.player .rank'), tr = tgt && tgt.getBoundingClientRect(), seen = tr && tr.width && tr.bottom > 0;
+  const fresh = lastTap && Date.now() - lastTap.t < 4000;
+  const x0 = fresh ? lastTap.x : innerWidth / 2, y0 = fresh ? lastTap.y : innerHeight * .45;
+  const x1 = seen ? tr.left + tr.width / 2 : innerWidth / 2, y1 = seen ? tr.top + tr.height / 2 : -30;
+  const el = document.createElement('div'); el.className = 'xpfly'; el.innerHTML = `${ic('bolt')}<span class="ltr">+${n} XP</span>`; document.body.appendChild(el);
+  if (RM.matches) { el.style.transform = `translate(${innerWidth / 2 - el.offsetWidth / 2}px, 70px)`; setTimeout(() => el.remove(), 1400); return; }
+  sparkle(x0, y0, 12);
+  const w = el.offsetWidth / 2, h = el.offsetHeight / 2;
+  el.animate([
+    { transform: `translate(${x0 - w}px,${y0 - h}px) scale(.3)`, opacity: 0 },
+    { transform: `translate(${x0 - w}px,${y0 - h - 64}px) scale(1.12)`, opacity: 1, offset: .28 },
+    { transform: `translate(${x0 - w}px,${y0 - h - 70}px) scale(1)`, opacity: 1, offset: .5 },
+    { transform: `translate(${x1 - w}px,${y1 - h}px) scale(.3)`, opacity: .7 }], { duration: 1150, easing: 'cubic-bezier(.55,0,.25,1)' })
+    .onfinish = () => { el.remove(); if (seen) { bump(tgt, 1.3); sparkle(x1, y1, 8, true); } };
 }
 
 // ------------------------------------------------------------------ bottom sheet
@@ -570,18 +607,20 @@ function go(r, opt = {}) {
   if (r.startsWith('exi:') && !route.startsWith('exi:')) exiFrom = route;
   scrollMem[route] = window.scrollY;
   $$('.sheet-bg').forEach(m => { m.classList.remove('open'); setTimeout(() => m.remove(), 220); });   // a sheet never outlives its screen
-  const prev = route, kind = motionKind(prev, r);
-  const draw = () => { route = r; stopTimers(); render(); window.scrollTo(0, opt.top || r.startsWith('flow') ? 0 : (scrollMem[r] || 0)); };
-  const root = document.documentElement;
-  if (kind && document.startViewTransition && !RM.matches && !document.hidden) {   // the old screen slides/fades out while the new one comes in
-    root.dataset.vt = kind;
-    const t = document.startViewTransition(draw);
-    t.finished.finally(() => { if (root.dataset.vt === kind) delete root.dataset.vt; });
-    setTimeout(() => { if (route !== r) t.skipTransition(); }, 300);   // never wait on a stuck animation: the screen still changes
-    return;
-  }
-  draw();
-  if (kind && !RM.matches) { const a = $('#app'); a.classList.remove('enter'); void a.offsetWidth; a.classList.add('enter'); clearTimeout(go.t); go.t = setTimeout(() => a.classList.remove('enter'), 900); }   // older phones: simple rise-in
+  const kind = motionKind(route, r);
+  route = r; stopTimers(); render();
+  window.scrollTo(0, opt.top || r.startsWith('flow') ? 0 : (scrollMem[r] || 0));
+  enterAnim(kind);
+}
+// the new screen's blocks come in one after another (forward from the reading side, back from the other, tabs rise)
+function enterAnim(kind) {
+  if (!kind) return;
+  const app = $('#app');
+  if (RM.matches) { app.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 160 }); return; }
+  const sx = document.documentElement.dir === 'rtl' ? -1 : 1;
+  const from = kind === 'fwd' ? `translateX(${40 * sx}px)` : kind === 'back' ? `translateX(${-40 * sx}px)` : kind === 'tab' ? 'translateY(22px) scale(.97)' : 'translateY(8px)';
+  [...app.children].slice(0, 9).forEach((el, k) => el.animate([{ opacity: 0, transform: from }, { opacity: 1, transform: 'none' }],
+    { duration: kind === 'fade' ? 260 : 520, delay: k * 45, easing: 'cubic-bezier(.22,1.2,.36,1)', fill: 'backwards' }));
 }
 // the bottom bar's moving highlight
 function moveInd() {
@@ -1101,7 +1140,10 @@ function vToday() {
   lastDone.ids = new Set(qs.filter(q => q.done).map(q => q.id));
   if (just.size) buzz();
   const C = 2 * Math.PI * 42, pct = nDone / qs.length;
-  let h = `<div class="topbar"><div><div class="brand">RANK UP</div><div class="d">${nice(t)}</div></div><button class="lvchip" data-go="trophies">${rankBadge(s.rank, 'xs')}<b class="ltr">LV ${s.level}</b></button></div>`;
+  const shb = shields().bal;
+  let h = `<div class="hud"><button class="hud-lv" data-go="trophies">${rankBadge(s.rank, 'xs')}<span class="hud-in"><b class="ltr">LV ${s.level}</b><span class="hxp"><i data-k="hxp" data-w="${Math.round(s.into / s.need * 100)}" style="width:0"></i></span></span></button>
+    <span class="hud-pill fire" title="ستريك">${ic('flame')}<b data-k="hst" data-count="${s.streak}">${s.streak}</b></span><span class="hud-pill shd" title="دروع">${ic('shield')}<b>${shb}</b></span></div>
+    <div class="hello"><span>${nice(t)}</span><b>RANK UP</b></div>`;
   if (!past && painAlert(t)) h += painCard();
   const gt = !past && currentType(t);
   if (gt && !realWorkout(t)) {
@@ -1448,6 +1490,7 @@ function addExSheet(d) {
 }
 
 // ------------------------------------------------------------------ WORKOUT (one step at a time)
+const CELEB = new Set();   // workout-finished confetti, once per day per open
 let restEnd = 0, restTotal = 60, restInt = null, animInt = null, tsInt = null;
 function stopTimers() { clearInterval(restInt); clearInterval(animInt); clearInterval(playInt); clearInterval(tsInt); restEnd = 0; }
 function exitSheet(d) {
@@ -1526,7 +1569,7 @@ function vFlow(arg) {
   if (st.id === 'done') {
     const exs = steps.filter(x => x.id === 'ex'), tp = (S.photos || []).filter(p => p.d === d).pop();
     return h + `<div class="burst">${ic('trophy')}</div><h1 class="center">المهمة خلصت!</h1>
-      <div class="bigxp">+${dayXP(d)} XP</div><div style="margin-top:14px">${playerBar(stats())}</div>
+      <div class="bigxp ltr">+<span data-count="${dayXP(d)}">0</span> XP</div><div style="margin-top:14px">${playerBar(stats())}</div>
       ${tp ? `<h2>صورة النهارده</h2><img class="photo tall" data-pid="${tp.id}" data-photo="${tp.id}" alt="">`
         : photoBtn('phDone', 'gold', 'صوّر نفسك • ' + xpT(20))}
       <h2>اللي عملته</h2><div class="list-plain">${exs.map(x => {
@@ -1606,6 +1649,7 @@ BIND.flow = arg => {
     $('#cardioDone').addEventListener('click', () => { log.cardio = 1; log.cardioMin = Math.round(num(cin.value) || cardioFor(progWeek(d))[0]); save(); next(); });
   }
   if (st.id === 'done') {
+    if (!CELEB.has(d)) { CELEB.add(d); setTimeout(() => { burst(140); buzz([40, 60, 40]); }, 300); }
     fillPhotos(); bindPhotoInput('phDone', () => render(true));
     $$('[data-photo]').forEach(el => el.addEventListener('click', () => viewPhoto(el.dataset.photo)));
   }
@@ -1629,7 +1673,7 @@ BIND.flow = arg => {
   if (ds) ds.addEventListener('click', () => {
     const cur = sets.findIndex((x, j) => j < it.n && !x.d), kg = $('#kg'), r = $('#r');
     sets[cur] = { d: 1, kg: kg ? kg.value.trim() : '', r: r.value.trim() };
-    save(); buzz();
+    save(); buzz(); if (lastTap) sparkle(lastTap.x, lastTap.y, 10);
     restTotal = parseInt(exInfo(it.k).rest, 10) || 60; restEnd = Date.now() + restTotal * 1000;   // rest after every set, then moves on by itself
     rerender();
   });
@@ -1952,7 +1996,7 @@ function splitCard() {
 function mPlan() {
   return INFO.map(([icn, t, body]) => `<details class="acc"><summary><span class="ico">${ic(icn)}</span>${t}<span class="chev">${ic('chev')}</span></summary><div class="in">${nr(body)}</div></details>`).join('');
 }
-const MUSCLES = [['legs', 'رجل', ['legpress', 'hack', 'goblet', 'splitsquat', 'stepup', 'legcurl', 'seatcurl', 'lyingcurl', 'rdl', 'legext', 'bridge', 'abductor', 'adductor', 'calfpress', 'seatcalf']],
+const MUSCLES = [['legs', 'رجل', ['legpress', 'hack', 'goblet', 'splitsquat', 'stepup', 'legcurl', 'lyingcurl', 'rdl', 'legext', 'bridge', 'abductor', 'adductor', 'calfpress', 'seatcalf']],
   ['back', 'ضهر وكتف', ['pulldown', 'underpull', 'vbar', 'assistpull', 'row', 'onearmcable', 'machinerow', 'inclinerow', 'dbrow', 'sapull', 'facepull', 'revfly', 'rearcable', 'backext']],
   ['chest', 'صدر', ['chestpress', 'inclinemach', 'dbbench', 'inclinedb', 'pecfly', 'crossover', 'dbfly', 'pushup']],
   ['arms', 'دراع', ['triceps', 'revpush', 'triext', 'dipmach', 'curl', 'preacher', 'dbcurl', 'ezcurl', 'hammer']],
@@ -2257,6 +2301,8 @@ function sound(kind) {
     else if (kind === 'go') { tone(880, t, 0.16, 0.55); tone(1320, t + 0.15, 0.22, 0.55); }
     else if (kind === 'side') { tone(988, t, 0.12, 0.5); tone(988, t + 0.18, 0.12, 0.5); }
     else if (kind === 'next') { tone(784, t, 0.14, 0.5); tone(1047, t + 0.14, 0.2, 0.5); }
+    else if (kind === 'coin') { tone(1319, t, 0.07, 0.35, 'square'); tone(1976, t + 0.07, 0.16, 0.3, 'square'); }
+    else if (kind === 'level') [[523, 0], [659, 0.1], [784, 0.2], [1047, 0.3], [1319, 0.42]].forEach(([f, d], k) => tone(f, t + d, k === 4 ? 0.45 : 0.14, 0.5, 'triangle'));
     else if (kind === 'done') [[784, 0], [988, 0.13], [1319, 0.26], [784, 0.6], [988, 0.73], [1319, 0.86]].forEach(([f, d], k) => tone(f, t + d, k % 3 === 2 ? 0.4 : 0.16, 0.65));
   } catch (e) { /* no audio */ }
 }
@@ -2300,7 +2346,7 @@ function notifCard() {
     <button class="tlink muted" id="nOff" style="width:100%;justify-content:center">${ic('x')}وقّف كل الإشعارات</button>
     <div class="small ltr" id="nStatus" style="text-align:center;font-size:11.5px"></div></div></details></div>`;
 }
-const APP_VERSION = '2026.12.02-f';
+const APP_VERSION = '2026.12.02-g';
 // send a short error report to the push server (no personal data), so problems on the phone can be found
 function report(step, e, info = '') {
   if (!self.PUSH_URL) return;
