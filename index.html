@@ -1645,10 +1645,61 @@ h2::before { content:""; display:inline-block; width:7px; height:7px; border-rad
 .hu-badge { bottom:-4px; }
 @keyframes hReveal { 0% { opacity:0; transform:scale(.85) translateY(30px); filter:brightness(0); } 35% { opacity:1; filter:brightness(0); } 52% { filter:brightness(2.8) saturate(1.6); transform:scale(1.04); } 100% { opacity:1; transform:none; filter:none; } }
 @media (prefers-reduced-motion: reduce) { .hart img, .ha-aura, .ha-shine, .ha-zap, .hu-hero { animation:none !important; } }
+/* ---------- home: the weekly boss as a battle card ---------- */
+.bossban { position:relative; display:block; width:100%; height:172px; margin:12px 0; padding:0; border-radius:20px; overflow:hidden; text-align:start; color:#fff; font:inherit;
+  background:#05070d; border:1px solid color-mix(in srgb, var(--bc) 45%, transparent); box-shadow:0 16px 34px -18px color-mix(in srgb, var(--bc) 75%, transparent); transition:transform .12s ease; }
+.bossban:active { transform:scale(.98); }
+.bossban img { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; object-position:50% 28%; animation:hBreathe 6.5s ease-in-out infinite; }
+.bossban::after { content:""; position:absolute; inset:0; pointer-events:none; background:linear-gradient(to left, rgba(5,7,13,.94) 28%, rgba(5,7,13,.1) 78%); }
+[dir=ltr] .bossban::after { background:linear-gradient(to right, rgba(5,7,13,.94) 28%, rgba(5,7,13,.1) 78%); }
+.bb-in { position:absolute; z-index:1; inset-inline-start:0; top:0; bottom:0; width:64%; display:flex; flex-direction:column; justify-content:flex-end; gap:3px; padding:14px 16px; }
+.bb-in .kick { color:color-mix(in srgb, var(--bc) 70%, #fff); text-shadow:0 0 10px var(--bc); margin-bottom:0; }
+.bb-in b { font-size:20px; font-weight:800; line-height:1.2; text-shadow:0 2px 10px rgba(0,0,0,.85); }
+.bb-in small { font-size:12px; color:rgba(255,255,255,.75); font-weight:600; line-height:1.4; }
+.bb-hp { display:block; height:9px; border-radius:99px; background:rgba(255,255,255,.12); overflow:hidden; margin-top:7px; box-shadow:inset 0 0 0 1px rgba(255,255,255,.08); }
+.bb-hp i { display:block; height:100%; width:0; border-radius:99px; background:linear-gradient(90deg, #ff4d6d, #ff8a3d); box-shadow:0 0 10px #ff4d6d; transition:width 1.1s cubic-bezier(.2,.8,.2,1); }
+.bb-hpt { font-style:normal; font-size:11.5px; font-weight:800; color:#ffb3c1; }
+.bossban.won img { filter:grayscale(.85) brightness(.5); animation:none; }
+.bossban.won .bb-hp i { background:#35d49a; box-shadow:0 0 10px #35d49a; }
+.bb-stamp { position:absolute; z-index:2; top:14px; inset-inline-end:14px; transform:rotate(-12deg); border:3px solid #35d49a; color:#35d49a; font-weight:900; font-size:16px; padding:3px 10px; border-radius:8px;
+  text-shadow:0 0 10px #35d49a; box-shadow:inset 0 0 14px -2px #35d49a; background:rgba(5,7,13,.55); }
+/* boss sheet */
+.bs-art { position:relative; width:100%; height:200px; border-radius:16px; overflow:hidden; margin:2px 0 12px; border:1px solid color-mix(in srgb, var(--bc) 45%, transparent); box-shadow:0 0 30px -10px var(--bc); }
+.bs-art img { display:block; width:100%; height:100%; object-fit:cover; object-position:50% 28%; }
+.bs-art.won img { filter:grayscale(.85) brightness(.55); }
+/* boss defeated: the boss art, cut by a slash of light */
+.modal.scene .lvup.bossdown { height:250px; }
+.bd-art { position:relative; z-index:2; width:250px; height:240px; overflow:hidden; animation:hReveal 1.1s cubic-bezier(.2,.8,.2,1) .15s both;
+  -webkit-mask:radial-gradient(ellipse 50% 50% at 50% 50%, #000 60%, transparent 100%); mask:radial-gradient(ellipse 50% 50% at 50% 50%, #000 60%, transparent 100%); }
+.bd-art img { display:block; width:100%; height:100%; object-fit:cover; object-position:50% 30%; animation:bdFade .7s ease 1.25s forwards; }
+.bd-slash { position:absolute; left:-20%; right:-20%; top:50%; height:6px; margin-top:-3px; background:linear-gradient(90deg, transparent, #fff, var(--rc), #fff, transparent);
+  box-shadow:0 0 18px #fff, 0 0 34px var(--rc); transform:rotate(-28deg) scaleX(0); animation:slashIn .4s cubic-bezier(.2,.9,.3,1) 1.05s forwards; }
+@keyframes slashIn { to { transform:rotate(-28deg) scaleX(1); } }
+@keyframes bdFade { to { filter:grayscale(.85) brightness(.55); } }
+
+/* ---------- the hero training: main quest, workout page, programs ---------- */
+.gymhero, .quest { background-position:center 22% !important; }
+.progcard.art { position:relative; overflow:hidden; min-height:98px; color:#fff;
+  background:linear-gradient(to left, rgba(5,7,13,.94) 36%, rgba(5,7,13,.2) 100%), var(--art) center 24% / cover no-repeat !important; border:1px solid color-mix(in srgb, var(--c1) 40%, transparent) !important; }
+[dir=ltr] .progcard.art { background:linear-gradient(to right, rgba(5,7,13,.94) 36%, rgba(5,7,13,.2) 100%), var(--art) center 24% / cover no-repeat !important; }
+.progcard.art .pe { display:none; }
+.progcard.art .pci b { font-size:16.5px; text-shadow:0 2px 8px rgba(0,0,0,.85); }
+.progcard.art .pci small { color:rgba(255,255,255,.8) !important; }
+.progcard.art .pgo { color:#fff; text-shadow:0 0 10px var(--c1); }
+.progcard.art .qbar { background:rgba(255,255,255,.18); }
+.ph-art { height:180px; margin:-24px -18px 12px; border-radius:16px 16px 0 0; background-size:cover; background-position:center 24%;
+  -webkit-mask:linear-gradient(180deg, #000 62%, transparent); mask:linear-gradient(180deg, #000 62%, transparent); }
+.menu .mrow .mi[style*="img/scene"] { box-shadow:inset 0 0 0 1px rgba(255,255,255,.12); }
+
+/* ---------- splash: the hero rises faintly behind the crest ---------- */
+.sp-hero { position:absolute; left:50%; top:50%; width:min(118vw, 540px); transform:translate(-50%, -56%); opacity:.3; pointer-events:none;
+  -webkit-mask:radial-gradient(ellipse 50% 50% at 50% 45%, #000 38%, transparent 100%); mask:radial-gradient(ellipse 50% 50% at 50% 45%, #000 38%, transparent 100%); animation:spHero 1.6s ease-out both; }
+@keyframes spHero { from { opacity:0; transform:translate(-50%, -52%) scale(1.08); } }
+@media (prefers-reduced-motion: reduce) { .bossban img, .bd-art, .bd-art img, .bd-slash, .sp-hero { animation:none !important; } .bd-slash { transform:rotate(-28deg); } }
 </style>
 </head>
 <body>
-<div id="splash" aria-hidden="true"><div class="sp-rays"></div><svg class="bolts sp-bolts" viewBox="0 0 100 100" preserveAspectRatio="none"><g style="--d:0.35s"><path d="M30 -4 L25.1 1.6 L19.1 8.9 L17.2 15.6 L17.3 19.8 L16.4 24.0 L10.7 28.4 L15.3 34.5 L11.4 39.1 L17.7 46.3" class="bg"/><path d="M30 -4 L25.1 1.6 L19.1 8.9 L17.2 15.6 L17.3 19.8 L16.4 24.0 L10.7 28.4 L15.3 34.5 L11.4 39.1 L17.7 46.3" class="fg"/></g><g style="--d:0.85s"><path d="M70 -4 L68.6 2.9 L62.2 11.8 L59.3 20.1 L53.9 24.8 L58.3 30.3 L59.5 35.2 L57.7 42.4 L51.6 49.2" class="bg"/><path d="M70 -4 L68.6 2.9 L62.2 11.8 L59.3 20.1 L53.9 24.8 L58.3 30.3 L59.5 35.2 L57.7 42.4 L51.6 49.2" class="fg"/></g></svg>
+<div id="splash" aria-hidden="true"><img class="sp-hero" src="img/hero/2.webp" alt=""><div class="sp-rays"></div><svg class="bolts sp-bolts" viewBox="0 0 100 100" preserveAspectRatio="none"><g style="--d:0.35s"><path d="M30 -4 L25.1 1.6 L19.1 8.9 L17.2 15.6 L17.3 19.8 L16.4 24.0 L10.7 28.4 L15.3 34.5 L11.4 39.1 L17.7 46.3" class="bg"/><path d="M30 -4 L25.1 1.6 L19.1 8.9 L17.2 15.6 L17.3 19.8 L16.4 24.0 L10.7 28.4 L15.3 34.5 L11.4 39.1 L17.7 46.3" class="fg"/></g><g style="--d:0.85s"><path d="M70 -4 L68.6 2.9 L62.2 11.8 L59.3 20.1 L53.9 24.8 L58.3 30.3 L59.5 35.2 L57.7 42.4 L51.6 49.2" class="bg"/><path d="M70 -4 L68.6 2.9 L62.2 11.8 L59.3 20.1 L53.9 24.8 L58.3 30.3 L59.5 35.2 L57.7 42.4 L51.6 49.2" class="fg"/></g></svg>
   <div class="sp-badge"><i class="sp-ring"></i><svg viewBox="-4 -4 108 128"><defs><linearGradient id="spg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#6cc0ff"/><stop offset="1" stop-color="#1f5fe8"/></linearGradient>
     <clipPath id="spc"><polygon points="50,0 100,18.2 100,73 50,114 0,73 0,18.2"/></clipPath></defs>
     <polygon points="50,0 100,18.2 100,73 50,114 0,73 0,18.2" fill="#0f3a9c" transform="translate(0 6)"/><polygon points="50,0 100,18.2 100,73 50,114 0,73 0,18.2" fill="url(#spg)"/>

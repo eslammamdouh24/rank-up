@@ -527,7 +527,7 @@ function award() {
   });
   const bw = calWeek(today()), boss = bossOf(bw);   // boss beaten this week
   S.bossSeen = S.bossSeen || {};
-  if (boss.won && !S.bossSeen[bw]) { S.bossSeen[bw] = today(); QUEUE.push({ ico: 'target', t: 'هزمت الزعيم!', sub: `${boss.name} • <span class="ltr">+${BOSS_XP} XP</span> • درع جديد أول الأسبوع الجاي` }); }
+  if (boss.won && !S.bossSeen[bw]) { S.bossSeen[bw] = today(); QUEUE.push({ art: bossIx(boss), ico: 'target', t: 'هزمت الزعيم!', sub: `${boss.name} • <span class="ltr">+${BOSS_XP} XP</span> • درع جديد أول الأسبوع الجاي` }); }
   const used = Object.keys(shields().used).filter(x => !(S.shieldSeen || {})[x]);   // a shield saved a day
   if (used.length) { S.shieldSeen = S.shieldSeen || {}; used.forEach(x => { S.shieldSeen[x] = 1; }); const last = used.sort().pop();
     QUEUE.push({ ico: 'shield', t: 'الدرع حماك!', sub: `يوم ${nice(last)} فاتك، بس الستريك مكمّل. معاك ${shields().bal} ${shields().bal === 1 ? 'درع' : 'دروع'}` }); }
@@ -540,10 +540,11 @@ function showQueue() {
   const wait = QHOLD - Date.now(); if (wait > 0 && QUEUE.length) { clearTimeout(showQueue.t); showQueue.t = setTimeout(showQueue, wait); return; }
   if (!QUEUE.length || $('.modal')) return;
   const items = QUEUE.splice(0), q = items[0], m = document.createElement('div');
-  const big = items.some(x => x.lv || x.badge);
+  const big = items.some(x => x.lv || x.badge || x.art != null);
   m.className = 'modal' + (big ? ' scene' : '');
   const fx = `<i class="pillar"></i>${RUNES}`;
-  const top = q.badge ? `<div class="lvup heroup" style="--rc:${q.badge[3]}">${fx}<span class="hu-hero">${heroArt(rankIx(q.badge), q.badge[3])}</span><span class="hu-badge">${rankBadge(q.badge, 'sm')}</span></div>` : q.lv ? `<div class="lvup">${fx}<div class="lvnum ltr"><small>LV</small><b>${q.from != null ? q.from : q.to}</b></div></div>` : q.ico ? `<div class="memo hi">${ic(q.ico)}</div>` : `<div class="memo">${q.e || ''}</div>`;
+  const top = q.art != null ? `<div class="lvup bossdown" style="--rc:${BOSS_C[q.art]}">${fx}<span class="bd-art"><img src="img/boss/${q.art}.webp" alt=""><i class="bd-slash"></i></span></div>`
+    : q.badge ? `<div class="lvup heroup" style="--rc:${q.badge[3]}">${fx}<span class="hu-hero">${heroArt(rankIx(q.badge), q.badge[3])}</span><span class="hu-badge">${rankBadge(q.badge, 'sm')}</span></div>` : q.lv ? `<div class="lvup">${fx}<div class="lvnum ltr"><small>LV</small><b>${q.from != null ? q.from : q.to}</b></div></div>` : q.ico ? `<div class="memo hi">${ic(q.ico)}</div>` : `<div class="memo">${q.e || ''}</div>`;
   const body = items.length === 1 ? `<div class="mtt">${q.t}</div><div class="mss">${q.sub}</div>`
     : `<div class="mtt">${items.length} حاجات جديدة</div><div class="mlist">${items.map(x => `<div class="mli">${x.ico ? ic(x.ico) : ic('up')}<span><b>${x.t}</b><small>${x.sub}</small></span></div>`).join('')}</div>`;
   m.innerHTML = `${big ? bolts(3) : ''}<div class="mbox ${big ? 'big' : ''}">${top}${body}<button class="btn">تمام</button></div>`;
@@ -864,7 +865,7 @@ function vWorkout() {
   const exIdx = steps.map((x, i) => x.id === 'ex' ? i : -1).filter(i => i >= 0);
   const sch = scheduled(d), nextIdx = steps.findIndex(x => x.id !== 'done' && !stepDone(x, log));
   const maxXP = exIdx.reduce((a, i) => a + steps[i].it.n * XP.set, 0) + 3 * XP.step + XP.full;
-  h += `<div class="quest" style="--bg-img:url(${img(EX[steps[exIdx[0]].it.k].img)})">
+  h += `<div class="quest" style="--bg-img:url(img/scene/0.webp)">
     <span class="chip glass lab">${ic('target')}${sch && sch.note && !(log && log.w) ? sch.note : 'مهمة النهارده'}</span>
     <div class="t en2">${LABEL[type]}</div>
     <div class="meta"><span class="chip glass">${ic('dumbbell')}${exIdx.length} تمارين</span><span class="chip glass">${ic('cal')}60 د</span><span class="chip gold">${ic('bolt')}${xpT(maxXP)}</span></div>
@@ -1055,6 +1056,7 @@ const Q_ORDER = ['move', 'steps', 'neck', 'breaks', 'walkplus', 'protein', 'wate
 const BASE_QUESTS = ['move', 'neck', 'protein', 'water', 'weigh'];
 
 // ================================================================== OPTIONAL PROGRAMS
+const PROG_ART = { posture30: 1, walk30: 2, sleep21: 3, fuel14: 4, reset66: 5 };   // img/scene/N.webp
 const PROGRAMS = [
   { id: 'reset66', icon: 'target', name: 'إعادة ضبط الحياة', en: '66-Day Life Reset', days: 66, keep: 4, c: ['#5aa9ff', '#5aa9ff'],
     quests: ['move', 'neck', 'protein', 'water', 'weigh', 'sleep'],
@@ -1137,6 +1139,14 @@ const BOSS_XP = 150, MAX_SHIELDS = 3, CHEST_XP = 50;
 // results that are slow to compute are kept until the next save (or the next day)
 let MEMO = { key: "" };
 function memo() { const k = today() + '|' + saveN; if (MEMO.key !== k) MEMO = { key: k, boss: {} }; return MEMO; }
+const BOSS_C = ['#7cc4ff', '#ff5c9a', '#ff9a3d', '#3ad6ff', '#ffb43d', '#a46bff'];   // each boss's glow color, same order as BOSSES and img/boss/N.webp
+const bossIx = b => Math.max(0, BOSSES.findIndex(x => x.name === b.name));
+function bossBanner(d) {   // the weekly boss as a battle card with its art and HP
+  const b = bossOf(calWeek(d)), i = bossIx(b), left = Math.max(0, diffDays(b.end, today()) + 1);
+  return `<button class="bossban ${b.won ? 'won' : ''}" id="bossCard" style="--bc:${BOSS_C[i]}"><img src="img/boss/${i}.webp" alt="" decoding="async">
+    <span class="bb-in"><span class="kick">WEEKLY BOSS</span><b>${b.name}</b><small>${b.won ? L2('اتهزم! ✓', 'Defeated! ✓') : `${b.sub} • ${L2(`فاضل ${left} ${left === 1 ? 'يوم' : 'أيام'}`, `${left} day${left === 1 ? '' : 's'} left`)}`}</small>
+    <span class="bb-hp"><i data-k="bosshp" data-w="${b.hp}" style="width:0"></i></span><em class="bb-hpt ltr">HP ${b.hp}%</em></span>${b.won ? `<span class="bb-stamp">${L2('اتهزم', 'DEFEATED')}</span>` : ''}</button>`;
+}
 function bossOf(w) {
   const m = memo(); if (m.boss[w]) return m.boss[w];
   const b = BOSSES[((w - 1) % BOSSES.length + BOSSES.length) % BOSSES.length], t = today(), all = weekDates(w), dates = all.filter(d => d <= t);
@@ -1183,8 +1193,8 @@ function bossCard(d) {
     <div class="bgoals">${b.goals.map(g => `<span class="${g.ok ? 'ok' : ''}">${g.ok ? '✓ ' : ''}${g.label} <b class="ltr">${Math.min(g.v, g.n)}/${g.n}</b></span>`).join('')}</div></button>`;
 }
 function bossSheet() {
-  const w = calWeek(today()), b = bossOf(w), sh = shields();
-  sheet(`<div class="center"><div class="be" style="width:64px;height:64px;margin:0 auto 10px">${ic('target')}</div><h3 class="sh-t">${b.name}</h3><p class="small">${b.sub}</p></div>
+  const w = calWeek(today()), b = bossOf(w), sh = shields(), i = bossIx(b);
+  sheet(`<div class="center"><div class="bs-art ${b.won ? 'won' : ''}" style="--bc:${BOSS_C[i]}"><img src="img/boss/${i}.webp" alt=""></div><h3 class="sh-t">${b.name}</h3><p class="small">${b.sub}</p></div>
     <div class="callout">${ic('target')}<span>هزّمه قبل يوم ${nice(b.end)}: خلّص الـ 3 أهداف. المهام اللي بتساعدك ظاهرة في مهام النهارده.</span></div>
     <div class="list-plain">${b.goals.map(g => `<div class="r"><span class="k">${g.ok ? '✅' : '⬜'} ${g.label}</span><span class="v ltr">${Math.min(g.v, g.n)} / ${g.n}</span></div>`).join('')}</div>
     <h3 style="margin-top:14px">الجايزة</h3><p class="small" style="margin-top:0"><span class="ltr">+${BOSS_XP} XP</span> • ودرع أول الأسبوع الجاي.</p>
@@ -1288,7 +1298,7 @@ function vToday() {
   if (hero) {
     const plan = sessionPlan(t);
     const gxp = setsPlanned(t) * XP.set + 3 * XP.step + XP.full;
-    h += `<button class="gymhero" data-go="workout" style="--bg-img:url(${img(EX[plan[0].k] ? EX[plan[0].k].img : 'Leg_Press')})">
+    h += `<button class="gymhero" data-go="workout" style="--bg-img:url(img/scene/0.webp)">
       <span class="gh-tag">${ic('bolt')}${started(t) ? L2('كمّل المهمة الرئيسية', 'Continue main quest') : L2('المهمة الرئيسية', 'Main quest')}</span><span class="gh-xp"><span class="ltr">+${gxp} XP</span></span>
       <span class="gh-row"><span class="gh-t"><b class="en">${LABEL[gt]}</b><span>${plan.length} تمارين • حوالي 60 دقيقة</span></span><span class="gh-go">${ic('play')}</span></span></button>`;
   }
@@ -1308,10 +1318,10 @@ function vToday() {
     ${(() => { const dn = qs.filter(q => q.done && !just.has(q.id)); return dn.length ? `<button class="qfold" id="qFold">${ic('check')}<span>خلصت ${dn.length}</span>${ic(showDone ? 'up' : 'down')}</button>${showDone ? dn.map(q => questRow(q)).join('') : ''}` : ''; })()}
     ${past ? '' : `<button class="qlate" id="qPrev">${ic('cal')}${L2('نسيت تسجّل امبارح؟', 'Forgot to log yesterday?')}</button>`}</div>`;
   { // quiet rows: boss of the week, running programs, Thursday message
-    const b = bossOf(calWeek(t)), rows = [mrow('id="bossCard"', 'target', b.won ? `${b.name} • اتهزم ✓` : `زعيم الأسبوع: ${b.name}`, b.won ? '' : `HP ${b.hp}%`, `style="background:${b.won ? 'var(--acc)' : 'var(--hp)'};color:${b.won ? 'var(--on-acc)' : '#fff'}"`)];
-    activePrograms().forEach(p => { const ps = progStats(p); rows.push(mrow(`data-go="prog:${p.id}"`, p.icon, p.name, `${ps.day} / ${p.days}`, `style="background:${p.c[0]};color:#121310"`)); });
+    h += bossBanner(t); const rows = [];
+    activePrograms().forEach(p => { const ps = progStats(p); rows.push(mrow(`data-go="prog:${p.id}"`, p.icon, p.name, `${ps.day} / ${p.days}`, `style="background:url(img/scene/${PROG_ART[p.id]}.webp) center 20%/cover;color:transparent"`)); });
     if (!past && parseD(d).getDay() === 4) rows.push(mrow('data-go="progress" data-ptab="week"', 'msg', 'ابعت متابعة الأسبوع', '+30 XP'));
-    h += `<div class="menu">${rows.join('')}</div>`;
+    if (rows.length) h += `<div class="menu">${rows.join('')}</div>`;
   }
   h += actsBlock(d);
   if (s.workouts >= 1 && !S.cloud && (!S.lastBackup || diffDays(t, S.lastBackup) >= 14))
@@ -1404,7 +1414,7 @@ function vProg(id) {
   const p = PROGRAMS.find(x => x.id === id); if (!p) return vJourney();
   const st = progState(id), on = isActive(id), ps = progStats(p), d = today();
   let h = `${backTo('trophies:programs', 'البرامج')}
-    <div class="phero" style="--c1:${p.c[0]};--c2:${p.c[1]}"><div class="pe big">${ic(p.icon)}</div><h1>${p.name}</h1><div class="small ltr">${p.en}</div>
+    <div class="phero" style="--c1:${p.c[0]};--c2:${p.c[1]}"><div class="ph-art" style="background-image:url(img/scene/${PROG_ART[p.id]}.webp)"></div><h1>${p.name}</h1><div class="small ltr">${p.en}</div>
     ${on ? `<div class="pday"><b data-count="${ps.day}">0</b><span>من ${p.days} يوم</span></div><div class="qbar light"><i data-w="${Math.round(ps.day / p.days * 100)}" style="width:0"></i></div>
       <div class="pstats"><span>${ic('flame')}${ps.streak} ورا بعض</span><span>${ic('check')}${ps.kept} يوم اتحسب</span><span>${ic('bolt')}${ps.perfect} مثالي</span></div>` : ''}</div>
     ${on ? '' : `<div class="callout">${ic('info')}<span>${p.rule}. فاتك يوم؟ عادي، بس القاعدة: <b>متفوّتش يومين ورا بعض</b>.</span></div>`}
@@ -1448,7 +1458,7 @@ function vJourney(sub) {
   if (sub === 'programs') return back('البرامج') + `<p class="small" style="margin-top:-4px">اختار تحدي وابدأ وقت ما تحب. ممكن أكتر من واحد مع بعض.</p>` + PROGRAMS.map(p => {
     const st = progState(p.id), on = isActive(p.id), ps = progStats(p);
     const state = on ? `اليوم ${ps.day} من ${p.days}${ps.streak ? ` • ${ic('flame', 'ic-s')}${ps.streak}` : ''}` : st && st.done ? 'خلّصته ✓' : st && st.stopped ? 'متوقف' : `${p.days} يوم`;
-    return `<button class="progcard ${on ? 'on' : ''}" data-go="prog:${p.id}" style="--c1:${p.c[0]};--c2:${p.c[1]}"><span class="pe">${ic(p.icon)}</span>
+    return `<button class="progcard art ${on ? 'on' : ''}" data-go="prog:${p.id}" style="--c1:${p.c[0]};--c2:${p.c[1]};--art:url(img/scene/${PROG_ART[p.id]}.webp)"><span class="pe">${ic(p.icon)}</span>
       <span class="pci"><b>${p.name}</b><small>${state}</small>${on ? `<span class="qbar"><i data-w="${Math.round(ps.day / p.days * 100)}" style="width:0"></i></span>` : ''}</span>
       <span class="pgo">${on ? ic('chev') : 'ابدأ'}</span></button>`;
   }).join('');
@@ -2688,7 +2698,7 @@ function notifCard() {
     <button class="tlink muted" id="nOff" style="width:100%;justify-content:center">${ic('x')}وقّف كل الإشعارات</button>
     <div class="small ltr" id="nStatus" style="text-align:center;font-size:11.5px"></div></div></details></div>`;
 }
-const APP_VERSION = '2026.12.02-r';
+const APP_VERSION = '2026.12.02-s';
 // send a short error report to the push server (no personal data), so problems on the phone can be found
 function report(step, e, info = '') {
   if (!self.PUSH_URL) return;
