@@ -1078,20 +1078,21 @@ html, body { overscroll-behavior-y:none; }
 body.kb nav { display:none; }
 body.kb .snack { bottom:calc(env(safe-area-inset-bottom) + 20px); }
 /* app shell: the screen is a column — content scrolls inside, the bar is the bottom row (never position:fixed) */
-html, body { height:100%; overflow:hidden; overscroll-behavior:none; }
-body { position:fixed; inset:0; display:flex; flex-direction:column; }
+/* iOS 26 home-screen apps give a viewport short by the status-bar height while the page is shorter than the
+   screen (WebKit bug 301108). A page exactly one full screen tall (100lvh is the one unit iOS gets right there)
+   gets the full viewport, so the bar sits on the real bottom edge. Browsers elsewhere: plain 100%. */
+html { height:100%; overscroll-behavior:none; }
+@media (display-mode: standalone) { html { height:min(100lvh, calc(100% + env(safe-area-inset-top))); } }
+body { height:100%; display:flex; flex-direction:column; overscroll-behavior:none; }
 #sc { flex:1; min-height:0; overflow-y:auto; overflow-x:hidden; -webkit-overflow-scrolling:touch; overscroll-behavior-y:contain; }
 nav { position:relative !important; left:auto !important; right:auto !important; bottom:auto !important; flex:none; z-index:5; transform:none !important; -webkit-transform:none !important; }
-nav .wrap { padding-bottom:max(8px, calc(env(safe-area-inset-bottom) - 8px)) !important; }
+nav .wrap { padding-bottom:max(8px, calc(min(env(safe-area-inset-bottom), 34px) - 8px)) !important; }
 #app { padding-bottom:28px !important; }
 body.focus #app { padding-bottom:calc(env(safe-area-inset-bottom) + 24px) !important; }
 /* back swipe: the page casts a shadow on what's behind it */
 body.swiping #sc { background:color-mix(in srgb, #000 calc(var(--swp, 1) * 35%), var(--bg)); }
 body.swiping #app { box-shadow:0 0 40px rgba(0,0,0,.55); background:var(--bg); will-change:transform; }
 body.swiping #app * { pointer-events:none; }
-/* full real screen height (see fitShell) for the app and every full-screen layer */
-body { top:0; left:0; right:0; bottom:auto; height:var(--appH, 100%); }
-.sheet-bg, .modal, .cfm, #splash { bottom:auto; height:var(--appH, 100%); }
 </style>
 </head>
 <body>

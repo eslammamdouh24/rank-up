@@ -584,16 +584,6 @@ const TAB_OF = { flow: 'today', workout: 'today', play: 'today', prog: 'trophies
 let exiFrom = 'me';
 let route = 'today';
 const scrollMem = {};
-// iPhone home-screen apps can report a screen shorter than it is (by the home-bar strip), which lifts the
-// bottom bar. Size the app to the real screen instead.
-function fitShell() {
-  const standalone = navigator.standalone || matchMedia('(display-mode: standalone)').matches;
-  const portrait = matchMedia('(orientation: portrait)').matches;
-  const real = standalone && /iPhone|iPod/.test(navigator.userAgent) ? (portrait ? screen.height : screen.width) : 0;
-  document.documentElement.style.setProperty('--appH', Math.max(innerHeight, document.documentElement.clientHeight, real) + 'px');
-}
-fitShell();
-addEventListener('resize', fitShell); addEventListener('orientationchange', () => setTimeout(fitShell, 300));
 // the content area scrolls, not the page (so the bottom bar can never move on iPhone)
 const SC = () => document.getElementById('sc') || document.scrollingElement;
 function scrollTop(y) { SC().scrollTop = y; }
@@ -2152,15 +2142,27 @@ function mData() {
     <div class="row2b"><button class="btn ghost" id="exp">${ic('down')}حفظ نسخة</button><label class="btn ghost">${ic('up')}استرجاع<input type="file" id="imp" accept=".json,application/json" hidden></label></div>
     <p class="small center">كل بياناتك وصورك على الموبايل ده. النسخة بتحميها لو غيّرت الموبايل.</p>`;
 }
+function screenInfo() {
+  const p = document.createElement('div');
+  p.style.cssText = 'position:fixed;top:0;left:0;width:1px;height:100lvh;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom);visibility:hidden;pointer-events:none';
+  document.body.appendChild(p);
+  const cs = getComputedStyle(p), t = Math.round(parseFloat(cs.paddingTop)), b = Math.round(parseFloat(cs.paddingBottom)), lvh = Math.round(parseFloat(cs.height));
+  p.remove();
+  const nb = $('nav') ? Math.round($('nav').getBoundingClientRect().bottom) : 0;
+  const app = navigator.standalone || matchMedia('(display-mode: standalone)').matches ? 'app' : 'web';
+  return `screen ${screen.width}×${screen.height} · view ${innerHeight} · page ${document.documentElement.clientHeight} · lvh ${lvh} · safe ${t}/${b} · bar ${nb} · ${app}`;
+}
 function mMore() {
   return `<div class="card">
     <div class="field" style="margin:0"><label>أول يوم في البرنامج</label><input type="date" id="start" value="${S.start}" style="width:160px;font-size:15px"></div></div>
     <div class="card"><div class="nrow" style="border:0;padding:0"><label class="switch"><input type="checkbox" id="stToggle" ${S.stepsOn ? 'checked' : ''}><span></span></label>
       <div class="nlab"><b>مهمة الخطوات</b><small>هدف ${kfmt(STEPS_GOAL)} خطوة في اليوم • بتكتبها بإيدك</small></div></div></div>
     <button class="btn ghost danger" id="resetAll">${ic('undo')}ابدأ من الأول</button>
-    <p class="small center" style="margin-top:20px">صور التمارين من free-exercise-db (Unlicense)<br>التطبيق مش بديل عن الدكتور أو العلاج الطبيعي</p>`;
+    <p class="small center ltr" id="scrInfo" style="margin-top:20px;white-space:normal;opacity:.7"></p>
+    <p class="small center" style="margin-top:12px">صور التمارين من free-exercise-db (Unlicense)<br>التطبيق مش بديل عن الدكتور أو العلاج الطبيعي</p>`;
 }
 BIND.me = () => {
+  const si = $('#scrInfo'); if (si) si.textContent = screenInfo();
   bindSeg('libtabs', v => { libTab = v; });
   $$('[data-split]').forEach(b => b.addEventListener('click', () => {
     if ((S.split || 'full') === b.dataset.split) return;
@@ -2479,7 +2481,7 @@ function notifCard() {
     <button class="tlink muted" id="nOff" style="width:100%;justify-content:center">${ic('x')}وقّف كل الإشعارات</button>
     <div class="small ltr" id="nStatus" style="text-align:center;font-size:11.5px"></div></div></details></div>`;
 }
-const APP_VERSION = '2026.12.02-k';
+const APP_VERSION = '2026.12.02-l';
 // send a short error report to the push server (no personal data), so problems on the phone can be found
 function report(step, e, info = '') {
   if (!self.PUSH_URL) return;
@@ -2615,14 +2617,17 @@ if ('serviceWorker' in navigator && location.protocol !== 'file:') {
   navigator.serviceWorker.addEventListener('controllerchange', () => {   // a new version just took over
     if (!hadSW || updateReload.done) return;
     const busy = /^(flow|play)/.test(route) || $('.sheet-bg, .cfm, .modal') || /INPUT|TEXTAREA/.test((document.activeElement || {}).tagName || '');
-    if (Date.now() - t0 < 10000 && !busy) { updateReload.done = true; location.reload(); }
-    else snack('نسخة جديدة جاهزة', () => location.reload(), 'حدّث');
+    if (Date.now() - t0 < 10000 && !busy) { updateReload.done = true; quietReload(); }
+    else snack('نسخة جديدة جاهزة', quietReload, 'حدّث');
   });
 }
 function updateReload() { }
+function quietReload() { try { sessionStorage.setItem('rkNoSplash', '1'); } catch (e) { } location.reload(); }
 // splash: the badge drops in, the chevrons rank up, then the home screen pops in
 (function splash() {
   const sp = $('#splash'); if (!sp) return;
+  let again = false; try { again = !!sessionStorage.getItem('rkNoSplash'); sessionStorage.removeItem('rkNoSplash'); } catch (e) { }
+  if (again) { sp.remove(); return; }   // restarted for an update: the splash already played
   const bye = () => { if (sp.classList.contains('out')) return; sp.classList.add('out'); setTimeout(() => { sp.remove(); enterAnim('tab'); }, 380); };
   sp.addEventListener('click', bye);
   setTimeout(bye, RM.matches ? 250 : Math.max(300, 1650 - performance.now()));
