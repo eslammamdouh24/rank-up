@@ -1579,14 +1579,14 @@ function actSheet(d, preset, ed) {
 function addExSheet(d) {
   let n = 3;
   const inPlan = sessionPlan(d).map(it => it.k);
-  const lib = Object.keys(EX).filter(k => !inPlan.includes(k));
+  const lib = byLevel(Object.keys(EX).filter(k => !inPlan.includes(k)));
   sheet(`<h3 class="sh-t">أضف تمرين للنهارده</h3>
     <div class="small">عدد المجموعات</div>
     <div class="pills" id="xn">${[2, 3, 4].map(v => `<button data-v="${v}" class="${v === n ? 'on' : ''}"><span class="ltr">${v}</span></button>`).join('')}</div>
     <div class="field"><label>العدات</label><input id="xreps" value="10–12" style="width:120px"></div>
     <h3 style="margin-top:14px">من مكتبة التمارين</h3>
     <div class="searchbox">${ic('search')}<input id="xq" placeholder="دوّر على تمرين..."></div>
-    <div class="exlist">${lib.map(k => `<button class="exrow" data-add="${k}"><img loading="lazy" decoding="async" src="${img(EX[k].img)}" alt=""><div class="n"><b>${EX[k].name}</b><span>${EX[k].ar}</span></div><span class="addic">${ic('plus')}</span></button>`).join('')}</div>
+    <div class="exlist">${lib.map(k => `<button class="exrow" data-add="${k}"><img loading="lazy" decoding="async" src="${img(EX[k].img)}" alt=""><div class="n"><b>${EX[k].name}</b><span>${EX[k].ar}</span>${lvChip(k)}</div><span class="addic">${ic('plus')}</span></button>`).join('')}</div>
     <h3 style="margin-top:14px">أو تمرين باسم من عندك</h3>
     <div class="field"><input class="wide" id="xname" placeholder="مثلًا: Hip Abduction Machine"><button class="btn sm" id="xcustom">${ic('plus')}أضف</button></div>`, (m, close) => {
     m.querySelectorAll('#xn button').forEach(b => b.addEventListener('click', () => {
@@ -2124,11 +2124,21 @@ const MUSCLES = [['legs', 'رجل', ['legpress', 'hack', 'goblet', 'splitsquat',
   ['chest', 'صدر', ['chestpress', 'inclinemach', 'dbbench', 'inclinedb', 'pecfly', 'crossover', 'dbfly', 'pushup']],
   ['arms', 'دراع', ['triceps', 'revpush', 'triext', 'dipmach', 'curl', 'preacher', 'dbcurl', 'ezcurl', 'hammer']],
   ['core', 'بطن', ['deadbug', 'pallof', 'plank', 'sideplank', 'revcrunch']]];
+// how hard each exercise is to do well: 1 beginner, 2 intermediate, 3 advanced
+const LVL = { legpress: 1, goblet: 1, legcurl: 1, lyingcurl: 1, legext: 1, bridge: 1, abductor: 1, adductor: 1, calfpress: 1, seatcalf: 1, hack: 2, stepup: 2, splitsquat: 3, rdl: 3,
+  pulldown: 1, underpull: 1, vbar: 1, row: 1, machinerow: 1, revfly: 1, backext: 1, onearmcable: 2, inclinerow: 2, dbrow: 2, facepull: 2, sapull: 2, rearcable: 2, assistpull: 3,
+  chestpress: 1, inclinemach: 1, pecfly: 1, dbbench: 2, inclinedb: 2, crossover: 2, pushup: 2, dbfly: 3,
+  triceps: 1, revpush: 1, triext: 1, dipmach: 1, curl: 1, preacher: 1, dbcurl: 1, hammer: 1, ezcurl: 2,
+  deadbug: 1, plank: 1, pallof: 2, sideplank: 2, revcrunch: 2 };
+const LVL_T = [, ['مبتدئ', 'Beginner'], ['متوسط', 'Intermediate'], ['متقدم', 'Advanced']];
+const lvOf = k => LVL[k] || 2;
+const byLevel = ks => ks.map((k, i) => [k, i]).sort((a, b) => lvOf(a[0]) - lvOf(b[0]) || a[1] - b[1]).map(x => x[0]);
+const lvChip = k => { const n = lvOf(k); return `<i class="lvl l${n}"><span class="bars">${[1, 2, 3].map(x => `<b class="${x <= n ? 'on' : ''}"></b>`).join('')}</span>${LVL_T[n][LANG === 'en' ? 1 : 0]}</i>`; };
 let libTab = 'legs';
 function mLibrary() {   // all exercises, one muscle group per tab
   const g = MUSCLES.find(x => x[0] === libTab) || MUSCLES[0];
-  return segs('libtabs', g[0], MUSCLES.map(([v, l]) => [v, l])) + `<div class="card flush">${g[2].filter(k => EX[k]).map(k => `<button class="exrow" data-go="exi:${k}">
-    <img loading="lazy" decoding="async" src="${img(EX[k].img)}" alt=""><div class="n"><b>${EX[k].name}</b><span>${EX[k].ar}</span></div><span class="muted">${ic('chev')}</span></button>`).join('')}</div>`;
+  return segs('libtabs', g[0], MUSCLES.map(([v, l]) => [v, l])) + `<div class="card flush">${byLevel(g[2].filter(k => EX[k])).map(k => `<button class="exrow" data-go="exi:${k}">
+    <img loading="lazy" decoding="async" src="${img(EX[k].img)}" alt=""><div class="n"><b>${EX[k].name}</b><span>${EX[k].ar}</span>${lvChip(k)}</div><span class="muted">${ic('chev')}</span></button>`).join('')}</div>`;
 }
 function mLook() {
   return `<div class="card">
@@ -2142,27 +2152,15 @@ function mData() {
     <div class="row2b"><button class="btn ghost" id="exp">${ic('down')}حفظ نسخة</button><label class="btn ghost">${ic('up')}استرجاع<input type="file" id="imp" accept=".json,application/json" hidden></label></div>
     <p class="small center">كل بياناتك وصورك على الموبايل ده. النسخة بتحميها لو غيّرت الموبايل.</p>`;
 }
-function screenInfo() {
-  const p = document.createElement('div');
-  p.style.cssText = 'position:fixed;top:0;left:0;width:1px;height:100lvh;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom);visibility:hidden;pointer-events:none';
-  document.body.appendChild(p);
-  const cs = getComputedStyle(p), t = Math.round(parseFloat(cs.paddingTop)), b = Math.round(parseFloat(cs.paddingBottom)), lvh = Math.round(parseFloat(cs.height));
-  p.remove();
-  const nb = $('nav') ? Math.round($('nav').getBoundingClientRect().bottom) : 0;
-  const app = navigator.standalone || matchMedia('(display-mode: standalone)').matches ? 'app' : 'web';
-  return `screen ${screen.width}×${screen.height} · view ${innerHeight} · page ${document.documentElement.clientHeight} · lvh ${lvh} · safe ${t}/${b} · bar ${nb} · ${app}`;
-}
 function mMore() {
   return `<div class="card">
     <div class="field" style="margin:0"><label>أول يوم في البرنامج</label><input type="date" id="start" value="${S.start}" style="width:160px;font-size:15px"></div></div>
     <div class="card"><div class="nrow" style="border:0;padding:0"><label class="switch"><input type="checkbox" id="stToggle" ${S.stepsOn ? 'checked' : ''}><span></span></label>
       <div class="nlab"><b>مهمة الخطوات</b><small>هدف ${kfmt(STEPS_GOAL)} خطوة في اليوم • بتكتبها بإيدك</small></div></div></div>
     <button class="btn ghost danger" id="resetAll">${ic('undo')}ابدأ من الأول</button>
-    <p class="small center ltr" id="scrInfo" style="margin-top:20px;white-space:normal;opacity:.7"></p>
-    <p class="small center" style="margin-top:12px">صور التمارين من free-exercise-db (Unlicense)<br>التطبيق مش بديل عن الدكتور أو العلاج الطبيعي</p>`;
+    <p class="small center" style="margin-top:20px">صور التمارين من free-exercise-db (Unlicense)<br>التطبيق مش بديل عن الدكتور أو العلاج الطبيعي</p>`;
 }
 BIND.me = () => {
-  const si = $('#scrInfo'); if (si) si.textContent = screenInfo();
   bindSeg('libtabs', v => { libTab = v; });
   $$('[data-split]').forEach(b => b.addEventListener('click', () => {
     if ((S.split || 'full') === b.dataset.split) return;
@@ -2195,7 +2193,7 @@ function vExi(k) {
   const e = exInfo(k), back = `<button class="back" data-go="${exiFrom}">${ic('back')}رجوع</button>`;
   if (!EX[k]) return back + media(null, esc(e.name), e.ar, 'big') + (strengthCard(k) || '<p class="small center">لسه مفيش جلسات</p>');   // your own exercise
   return `${back}
-    ${media(e.img, e.name, e.ar + ' • ' + e.machine, 'big')}
+    ${media(e.img, e.name, e.ar + ' • ' + e.machine, 'big').replace('<span class="chip glass cap">', lvChip(k) + '<span class="chip glass cap">')}
     ${strengthCard(k)}
     <div class="tiles" style="grid-template-columns:1fr 1fr"><div class="tile"><b>${nr(e.sets)}</b><span>مجموعات</span></div><div class="tile"><b>${nr(e.rest)}</b><span>راحة</span></div></div>
     <div class="card"><div class="small">${e.muscles}</div><ol class="steps-ol">${e.steps.map(x => `<li>${nr(x)}</li>`).join('')}</ol>
@@ -2481,7 +2479,7 @@ function notifCard() {
     <button class="tlink muted" id="nOff" style="width:100%;justify-content:center">${ic('x')}وقّف كل الإشعارات</button>
     <div class="small ltr" id="nStatus" style="text-align:center;font-size:11.5px"></div></div></details></div>`;
 }
-const APP_VERSION = '2026.12.02-l';
+const APP_VERSION = '2026.12.02-m';
 // send a short error report to the push server (no personal data), so problems on the phone can be found
 function report(step, e, info = '') {
   if (!self.PUSH_URL) return;
@@ -2610,24 +2608,23 @@ function toast(t) { const el = document.createElement('div'); el.className = 'to
 render();
 openFromLink();
 if ('serviceWorker' in navigator && location.protocol !== 'file:') {
-  const hadSW = !!navigator.serviceWorker.controller, t0 = Date.now();
+  const hadSW = !!navigator.serviceWorker.controller;
   navigator.serviceWorker.register('sw.js').then(reg => {
     document.addEventListener('visibilitychange', () => { if (!document.hidden) reg.update().catch(() => {}); });   // check for a new version every time you come back
   }).catch(() => {});
   navigator.serviceWorker.addEventListener('controllerchange', () => {   // a new version just took over
     if (!hadSW || updateReload.done) return;
-    const busy = /^(flow|play)/.test(route) || $('.sheet-bg, .cfm, .modal') || /INPUT|TEXTAREA/.test((document.activeElement || {}).tagName || '');
-    if (Date.now() - t0 < 10000 && !busy) { updateReload.done = true; quietReload(); }
-    else snack('نسخة جديدة جاهزة', quietReload, 'حدّث');
+    updateReload.done = true;
+    snack('نسخة جديدة جاهزة', quietReload, 'حدّث');
   });
 }
 function updateReload() { }
-function quietReload() { try { sessionStorage.setItem('rkNoSplash', '1'); } catch (e) { } location.reload(); }
+function quietReload() { location.reload(); }
 // splash: the badge drops in, the chevrons rank up, then the home screen pops in
 (function splash() {
   const sp = $('#splash'); if (!sp) return;
-  let again = false; try { again = !!sessionStorage.getItem('rkNoSplash'); sessionStorage.removeItem('rkNoSplash'); } catch (e) { }
-  if (again) { sp.remove(); return; }   // restarted for an update: the splash already played
+  let again = false; try { again = !!(sessionStorage.getItem('rkSplash') || sessionStorage.getItem('rkNoSplash')); sessionStorage.setItem('rkSplash', '1'); sessionStorage.removeItem('rkNoSplash'); } catch (e) { }
+  if (again) { sp.remove(); return; }   // already played since you opened the app
   const bye = () => { if (sp.classList.contains('out')) return; sp.classList.add('out'); setTimeout(() => { sp.remove(); enterAnim('tab'); }, 380); };
   sp.addEventListener('click', bye);
   setTimeout(bye, RM.matches ? 250 : Math.max(300, 1650 - performance.now()));

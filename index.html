@@ -1093,6 +1093,18 @@ body.focus #app { padding-bottom:calc(env(safe-area-inset-bottom) + 24px) !impor
 body.swiping #sc { background:color-mix(in srgb, #000 calc(var(--swp, 1) * 35%), var(--bg)); }
 body.swiping #app { box-shadow:0 0 40px rgba(0,0,0,.55); background:var(--bg); will-change:transform; }
 body.swiping #app * { pointer-events:none; }
+/* exercise level chip: signal bars + word */
+.lvl { display:inline-flex; align-items:center; gap:5px; flex:none; font-style:normal; font-size:11px; font-weight:800; line-height:1; padding:5px 8px; border-radius:999px; white-space:nowrap; }
+.lvl .bars { display:inline-flex; align-items:flex-end; gap:2px; height:10px; direction:ltr; }
+.lvl .bars b { width:3px; border-radius:1px; background:currentColor; opacity:.28; }
+.lvl .bars b:nth-child(1) { height:4px; } .lvl .bars b:nth-child(2) { height:7px; } .lvl .bars b:nth-child(3) { height:10px; }
+.lvl .bars b.on { opacity:1; }
+.lvl.l1 { color:var(--ok-text); background:var(--acc-soft); }
+.lvl.l2 { color:var(--gold); background:color-mix(in srgb, var(--gold) 15%, transparent); }
+.lvl.l3 { color:var(--bad); background:var(--bad-soft); }
+.exrow .n .lvl { display:flex; width:max-content; margin-top:6px; }
+.exrow .n .lvl .bars { font-size:inherit; color:inherit; }
+.media > .lvl { position:absolute; top:12px; inset-inline-end:12px; z-index:2; background:var(--surface); box-shadow:0 2px 0 var(--edge); padding:7px 10px; font-size:12px; }
 </style>
 </head>
 <body>
