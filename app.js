@@ -312,10 +312,13 @@ const lastPill = k => { const l = lastMap()[k]; return l ? `<i class="lastkg">${
 const lastLine = k => { const l = lastMap()[k]; return l ? `<div class="hint lastline">${ic('undo')}<span>${L2('آخر مرة', 'Last time')} • ${nice(l.d)}<b class="ltr">${l.kg != null ? fmt(l.kg) + ' kg × ' : ''}${esc(l.reps)}</b></span></div>` : ''; };
 function hintFor(it, d) {
   const last = lastFor(it.k, d);
-  if (!last) return it.bw ? '' : `<div class="hint">${ic('info')}<span>أول مرة؟ اختار وزن تخلّص بيه ${nr(it.reps)} ولسه فاضلك 3.</span></div>`;
+  if (!last) return it.bw ? '' : `<div class="hint">${ic('info')}<span>${L2(`أول مرة؟ اختار وزن تخلّص بيه ${nr(it.reps)} ولسه تقدر تعمل 2–3 عدات كمان.`, `First time? Pick a weight you can do for ${nr(it.reps)} with 2–3 reps still in the tank.`)}</span></div>`;
   const kg = lastKg(it.k, d);
   const allTop = last.length >= it.n && last.every(x => (num(x.r) || 0) >= it.top);
-  if (!it.bw && !it.time && allTop && kg != null) return `<div class="hint up">${ic('up')}<span>${L2(`آخر مرة <b class="ltr">${fmt(kg)} kg</b> وكسّرتها! زوّد أصغر درجة النهارده.`, `Last time <b class="ltr">${fmt(kg)} kg</b> and you crushed it! Add the smallest step today.`)}</span></div>`;
+  if (!it.bw && !it.time && allTop && kg != null) {   // ACSM 2009: add 2-10% once you can do the top of the range on every set
+    const nk = Math.max(kg + 2.5, Math.ceil(kg * 1.025 / 2.5) * 2.5);
+    return `<div class="hint up">${ic('up')}<span>${L2(`آخر مرة <b class="ltr">${fmt(kg)} kg</b> وكسّرتها في كل المجموعات! جرّب <b class="ltr">${fmt(nk)} kg</b> النهارده (زوّد 2–10%).`, `Last time <b class="ltr">${fmt(kg)} kg</b> on every set! Try <b class="ltr">${fmt(nk)} kg</b> today (add 2–10%).`)}</span></div>`;
+  }
   return `<div class="hint">${ic('undo')}<span>آخر مرة: ${kg != null ? `<span class="ltr">${fmt(kg)} kg</span> • ` : ''}<span class="ltr">${last.map(x => esc(x.r || '—')).join(' / ')}</span></span></div>`;
 }
 
@@ -491,10 +494,21 @@ function statsRaw() {
 const rankBadge = (r, cls = '') => `<div class="rank ${cls}" style="--c1:${r[3]};--c2:${r[4]}"><span style="font-size:${[1, 1, .68, .5][r[1].length]}em">${r[1]}</span></div>`;
 const rankIx = r => Math.max(0, RANKS.findIndex(x => x[1] === r[1]));
 // your hero: one painted form per rank (0 = E hooded beginner ... 7 = SSS golden final form)
-function heroArt(lv, c) {
-  const k = Math.max(0, Math.min(lv, 7));
-  return `<span class="hart h${k}" style="--rc:${c}"><img src="img/hero/${k}.webp" alt="" decoding="async"><i class="ha-aura"></i><i class="ha-shine"></i>${k >= 5 ? '<i class="ha-zap"></i>' : ''}</span>`;
+function heroArt(lv, c, wear) {   // wear = show the outfit you picked (home + hero card); the rank gallery and rank-up show the rank form
+  const k = Math.max(0, Math.min(lv, 7)), o = wear ? curOutfit() : null;
+  return `<span class="hart h${k} ${o != null ? 'h-out' : ''}" style="--rc:${c}"><img src="${o != null ? `img/outfit/${o}.webp` : `img/hero/${k}.webp`}" alt="" decoding="async"><i class="ha-aura"></i><i class="ha-shine"></i>${k >= 5 ? '<i class="ha-zap"></i>' : ''}</span>`;
 }
+// outfits: painted in img/outfit/N.webp, each opens with an achievement (trophy ids)
+const OUTFITS = [
+  { ar: 'مقاتل الجيم', en: 'Gym Fighter', c: '#4fb3ff', req: ['w10'], need: ['خلّص 10 تمارين', 'Finish 10 workouts'] },
+  { ar: 'عدّاء الليل', en: 'Night Runner', c: '#35d49a', req: ['walk10'], need: ['10 أيام مشي', '10 walking days'] },
+  { ar: 'الحارس الحديدي', en: 'Iron Guardian', c: '#7cc4ff', req: ['boss4'], need: ['اهزم 4 زعماء', 'Beat 4 bosses'] },
+  { ar: 'عباءة الظل', en: 'Shadow Cape', c: '#a46bff', req: ['streak4'], need: ['4 أسابيع ورا بعض', '4 weeks in a row'] },
+  { ar: 'الحكيم', en: 'Calm Sage', c: '#3ad6ff', req: ['p_posture30', 'p_walk30', 'p_sleep21', 'p_fuel14', 'all66'], need: ['خلّص أي برنامج', 'Finish any program'] },
+  { ar: 'الإمبراطور الذهبي', en: 'Golden Emperor', c: '#ffc24a', req: ['rankS'], need: ['وصّل رتبة S', 'Reach rank S'] },
+];
+const outfitOpen = i => OUTFITS[i].req.some(id => S.trophies && S.trophies[id]);
+const curOutfit = () => S.outfit != null && OUTFITS[S.outfit] && outfitOpen(S.outfit) ? S.outfit : null;
 
 function playerBar(s) {
   const best = Math.max(s.streak, ...PROGRAMS.filter(p => isActive(p.id)).map(p => s.prog[p.id].streak));
@@ -506,6 +520,7 @@ function playerBar(s) {
 const QUEUE = [];
 function award() {
   const s = stats();
+  if (S.exSeenV !== 2) { S.exSeen = null; S.exSeenV = 2; }   // rank formula changed: take today's ranks without fanfare
   if (!S.exSeen) { S.exSeen = {}; Object.keys(EX).forEach(k => { const r = exRank(k); if (r) S.exSeen[k] = r.i; }); }   // first time: today's ranks, no fanfare
   else { let n = 0; Object.keys((S.logs[today()] || {}).ex || {}).forEach(k => { const r = exRank(k); if (r && r.i > (S.exSeen[k] || 0)) { S.exSeen[k] = r.i; rankBanner(k, r, n++ * 3200); } }); }
   if (!S.trophies || S.seenLevel == null) {
@@ -537,6 +552,8 @@ function award() {
     QUEUE.push({ ico: 'shield', t: 'الدرع حماك!', sub: `يوم ${nice(last)} فاتك، بس الستريك مكمّل. معاك ${shields().bal} ${shields().bal === 1 ? 'درع' : 'دروع'}` }); }
   const s2 = stats();
   TROPHIES.forEach(t => { if (!S.trophies[t[0]] && t[4](s2)) { S.trophies[t[0]] = today(); QUEUE.push({ ico: TROPHY_IC[t[0]] || 'trophy', t: t[2], sub: 'كأس جديد • ' + t[3] }); } });
+  if (!S.outfitSeen) { S.outfitSeen = {}; OUTFITS.forEach((o, k) => { if (outfitOpen(k)) S.outfitSeen[k] = 1; }); }   // first time: no fanfare
+  else OUTFITS.forEach((o, k) => { if (outfitOpen(k) && !S.outfitSeen[k]) { S.outfitSeen[k] = 1; QUEUE.push({ outfit: k, t: L2('زي جديد اتفتح!', 'New outfit unlocked!'), sub: `${L2(o.ar, o.en)} • ${L2('البسه من الرحلة ← الأزياء', 'wear it from Journey → Outfits')}` }); } });
   save(); showQueue();
 }
 let QHOLD = 0;   // the finish screen's grade lands first, then level-ups and trophies
@@ -544,10 +561,11 @@ function showQueue() {
   const wait = QHOLD - Date.now(); if (wait > 0 && QUEUE.length) { clearTimeout(showQueue.t); showQueue.t = setTimeout(showQueue, wait); return; }
   if (!QUEUE.length || $('.modal')) return;
   const items = QUEUE.splice(0), q = items[0], m = document.createElement('div');
-  const big = items.some(x => x.lv || x.badge || x.art != null);
+  const big = items.some(x => x.lv || x.badge || x.art != null || x.outfit != null);
   m.className = 'modal' + (big ? ' scene' : '');
   const fx = `<i class="pillar"></i>${RUNES}`;
-  const top = q.art != null ? `<div class="lvup bossdown" style="--rc:${BOSS_C[q.art]}">${fx}<span class="bd-art"><img src="img/boss/${q.art}.webp" alt=""><i class="bd-slash"></i></span></div>`
+  const top = q.outfit != null ? `<div class="lvup heroup" style="--rc:${OUTFITS[q.outfit].c}">${fx}<span class="hu-hero"><span class="hart" style="--rc:${OUTFITS[q.outfit].c}"><img src="img/outfit/${q.outfit}.webp" alt=""><i class="ha-aura"></i><i class="ha-shine"></i></span></span></div>`
+    : q.art != null ? `<div class="lvup bossdown" style="--rc:${BOSS_C[q.art]}">${fx}<span class="bd-art"><img src="img/boss/${q.art}.webp" alt=""><i class="bd-slash"></i></span></div>`
     : q.badge ? `<div class="lvup heroup" style="--rc:${q.badge[3]}">${fx}<span class="hu-hero">${heroArt(rankIx(q.badge), q.badge[3])}</span><span class="hu-badge">${rankBadge(q.badge, 'sm')}</span></div>` : q.lv ? `<div class="lvup">${fx}<div class="lvnum ltr"><small>LV</small><b>${q.from != null ? q.from : q.to}</b></div></div>` : q.ico ? `<div class="memo hi">${ic(q.ico)}</div>` : `<div class="memo">${q.e || ''}</div>`;
   const body = items.length === 1 ? `<div class="mtt">${q.t}</div><div class="mss">${q.sub}</div>`
     : `<div class="mtt">${items.length} حاجات جديدة</div><div class="mlist">${items.map(x => `<div class="mli">${x.ico ? ic(x.ico) : ic('up')}<span><b>${x.t}</b><small>${x.sub}</small></span></div>`).join('')}</div>`;
@@ -895,7 +913,7 @@ function vWorkout() {
     <div class="bar"><i style="width:${Math.round(nDone / real.length * 100)}%"></i></div>
     <button class="btn white play" id="startBtn">${finished ? ic('trophy') + 'شوف النتيجة' : ic('play') + (started(d) ? 'كمّل' : 'ابدأ')}</button>
     ${started(d) && !finished ? `<button class="qlink" id="cancelW">${ic('x')}إلغاء التمرين</button>`
-      : !sch && log && log.w ? `<button class="qlink" id="closeW">${ic('x')}اقفل التمرين (رجوع ليوم ${parseD(d).getDay() === 0 || parseD(d).getDay() === 2 ? 'المشي' : 'الراحة'})</button>` : ''}</div>`;
+      : !sch && log && log.w ? `<button class="qlink" id="closeW">${ic('x')}${parseD(d).getDay() === 0 || parseD(d).getDay() === 2 ? L2('اقفل التمرين (رجوع ليوم المشي)', 'Close workout (back to walking day)') : L2('اقفل التمرين (رجوع ليوم الراحة)', 'Close workout (back to rest day)')}</button>` : ''}</div>`;
   const group = (title, ids) => `<h2>${title}</h2><ul class="tl">${ids.map(i => row(i, steps[i], log, w, nextIdx)).join('')}</ul>`;
   h += group('قبل التمرين', [0, 1]);
   h += group(`التمارين • ${exIdx.length}`, exIdx);
@@ -1205,16 +1223,6 @@ function shields() {   // shield balance + the days it saved
   return (m.sh = res);
 }
 const okDay = (p, d) => keptSt(dayStatus(p, d)) || !!shields().used[d];
-let lastHp = { w: null, hp: 0 };
-function bossCard(d) {
-  const w = calWeek(d), b = bossOf(w), left = Math.max(0, diffDays(b.end, today()) + 1);
-  const hit = lastHp.w === w && b.hp < lastHp.hp; lastHp = { w, hp: b.hp };
-  return `<button class="boss ${b.won ? 'won' : ''} ${hit ? 'hit' : ''}" id="bossCard">
-    <div class="bhead"><span class="be">${ic('target')}</span><span class="bt"><small>${b.won ? 'اتهزم ✓' : `زعيم الأسبوع • فاضل ${left} ${left === 1 ? 'يوم' : 'أيام'}`}</small><b>${b.name}</b></span>
-      <span class="bsh" title="دروع">${ic('shield')} <span class="ltr">${shields().bal}</span></span></div>
-    <div class="hp"><i data-k="bosshp" data-w="${b.hp}" style="width:0"></i><span class="ltr">HP ${b.hp}%</span></div>
-    <div class="bgoals">${b.goals.map(g => `<span class="${g.ok ? 'ok' : ''}">${g.ok ? '✓ ' : ''}${g.label} <b class="ltr">${Math.min(g.v, g.n)}/${g.n}</b></span>`).join('')}</div></button>`;
-}
 function bossSheet() {
   const w = calWeek(today()), b = bossOf(w), sh = shields(), i = bossIx(b);
   sheet(`<div class="center"><div class="bs-art ${b.won ? 'won' : ''}" style="--bc:${BOSS_C[i]}"><img src="img/boss/${i}.webp" alt=""></div><h3 class="sh-t">${b.name}</h3><p class="small">${b.sub}</p></div>
@@ -1309,7 +1317,7 @@ function vToday() {
   const shb = shields().bal;
   const power = s.level * 100 + attrs(s).reduce((a, x) => a + x[2].l, 0) * 25;
   let h = `<div class="stage" style="--rc:${s.rank[3]}">
-    <button class="st-crest st-hero" id="heroTap" aria-label="الرحلة">${BOLT1}${heroArt(rankIx(s.rank), s.rank[3])}${[0, 1, 2, 3, 4, 5].map(k => `<i class="st-mote" style="--k:${k}"></i>`).join('')}<span class="st-badge">${rankBadge(s.rank, 'xs')}</span></button>
+    <button class="st-crest st-hero" id="heroTap" aria-label="الرحلة">${BOLT1}${heroArt(rankIx(s.rank), s.rank[3], true)}${[0, 1, 2, 3, 4, 5].map(k => `<i class="st-mote" style="--k:${k}"></i>`).join('')}<span class="st-badge">${rankBadge(s.rank, 'xs')}</span></button>
     <div class="st-info"><span class="st-title">${playerTitle()}</span>
       <b class="st-lv ltr"><small>LV</small>${s.level}</b>
       <span class="st-cp">${ic('bolt')}${L2('القوة', 'Power')} <b class="ltr" data-k="cp" data-count="${power}">${power}</b></span>
@@ -1481,7 +1489,16 @@ function vProg(id) {
   else h += `<button class="btn" id="pStart" style="background:linear-gradient(135deg,${p.c[0]},${p.c[1]})">${ic('play')}${st && st.start ? 'ابدأ من جديد' : 'ابدأ البرنامج'}</button>`;
   return h;
 }
-BIND.trophies = () => fillPhotos();
+BIND.trophies = () => {
+  fillPhotos();
+  $$('[data-outfit]').forEach(b => b.addEventListener('click', () => {   // wear an outfit (or go back to the rank form)
+    const i = +b.dataset.outfit;
+    if (i >= 0 && !outfitOpen(i)) { buzz(); toast(L2(OUTFITS[i].need[0], OUTFITS[i].need[1])); return; }
+    S.outfit = i < 0 ? null : i; save();
+    const r = b.getBoundingClientRect(); sparkle(r.left + r.width / 2, r.top + r.height / 3, 14); sound('coin'); buzz([20, 30]);
+    render(true);
+  }));
+};
 BIND.prog = id => {
   const d = today();
   $$('[data-q]').forEach(b => b.addEventListener('click', () => doQuest(b.dataset.q, d)));
@@ -1511,6 +1528,15 @@ function vJourney(sub) {
   if (sub === 'stats') return back('قدراتك') + `<div class="card attrs">${attrs(s).map(([n, i, a]) => `<div class="attr"><span class="ai">${ic(i)}</span><b>${n}</b>
     <div class="abar"><i data-w="${Math.round(a.f * 100)}" style="width:0"></i></div><span class="alv">LV <span data-count="${a.l}">0</span></span></div>`).join('')}</div>
     <p class="small center">بتزيد من اللي بتعمله بجد: التمرين والمشي والأكل والنوم والرقبة.</p>`;
+  if (sub === 'outfits') {
+    const cur = curOutfit() == null ? -1 : curOutfit();
+    const card = (i, src, name, color, open, need) => `<button class="of ${open ? '' : 'lock'} ${cur === i ? 'on' : ''}" data-outfit="${i}" style="--rc:${color}"><span class="of-pic"><img src="${src}" alt="" loading="lazy" decoding="async">
+      ${open ? '' : `<span class="rg-lock">${ic('lock')}</span>`}${cur === i ? `<em class="of-on">${L2('لابسه', 'Wearing')}</em>` : ''}</span>
+      <span class="of-t"><b>${name}</b><small>${open ? (cur === i ? L2('لابسه دلوقتي', 'Wearing now') : L2('دوس عشان تلبسه', 'Tap to wear')) : `${ic('lock')}${need}`}</small></span></button>`;
+    return back(L2('الأزياء', 'Outfits')) + `<p class="small" style="margin-top:-4px">${L2('كل زي بيتفتح بإنجاز. اختار اللي بطلك يلبسه.', 'Each outfit unlocks with an achievement. Pick what your hero wears.')}</p><div class="ofgrid">`
+      + card(-1, `img/hero/${rankIx(s.rank)}.webp`, L2('شكل الرتبة', 'Rank form'), s.rank[3], true, '')
+      + OUTFITS.map((o, i) => card(i, `img/outfit/${i}.webp`, L2(o.ar, o.en), o.c, outfitOpen(i), L2(o.need[0], o.need[1]))).join('') + '</div>';
+  }
   if (sub === 'ranks') return back('الرتب') + `<p class="small" style="margin-top:-4px">${L2('بطلك بيتطوّر مع كل رتبة. اتمرّن عشان تفتح الشكل الجاي.', 'Your hero evolves with every rank. Train to unlock the next form.')}</p><div class="rgal">${RANKS.map((r, j) => {
     const got = s.level >= r[0], cur = r[1] === s.rank[1];
     return `<div class="rg ${got ? 'got' : 'lock'} ${cur ? 'cur' : ''}" style="--rc:${r[3]}"><div class="rg-pic">${heroArt(j, r[3])}${got ? '' : `<span class="rg-lock">${ic('lock')}</span>`}</div>
@@ -1522,7 +1548,7 @@ function vJourney(sub) {
   const at = attrs(s), cls = CLASSES()[Math.max(0, at.findIndex(x => x[0] === top[0]))], power = s.level * 100 + at.reduce((a, x) => a + x[2].l, 0) * 25;
   const nm = (S.profile && S.profile.name) || s.rank[2];
   return header('الرحلة') + `<div class="hcard" style="--rc:${s.rank[3]}"><span class="kick">HERO CARD</span>
-    <div class="hc-portrait hc-hero">${BOLT1}${heroArt(rankIx(s.rank), s.rank[3])}${[0, 1, 2, 3, 4, 5].map(k => `<i class="st-mote" style="--k:${k}"></i>`).join('')}
+    <div class="hc-portrait hc-hero">${BOLT1}${heroArt(rankIx(s.rank), s.rank[3], true)}<button class="hc-outfit" data-go="trophies:outfits">${ic('layers')}${L2('الأزياء', 'Outfits')}</button>${[0, 1, 2, 3, 4, 5].map(k => `<i class="st-mote" style="--k:${k}"></i>`).join('')}
       <span class="hc-badge">${rankBadge(s.rank, 'sm')}</span><span class="hc-rname">${s.rank[2]}</span></div>
     <div class="hc-name"><b>${esc(nm)}</b><span>«${playerTitle()}»</span></div>
     <div class="hc-stats"><span><small>RANK</small><b style="color:${s.rank[3]}">${s.rank[1]}</b></span><span><small>LEVEL</small><b data-k="lv" data-count="${s.level}">0</b></span><span><small>STREAK</small><b>${s.streak}</b></span></div>
@@ -1533,7 +1559,7 @@ function vJourney(sub) {
       .map(([a, b]) => `<span><small>${a}</small><b>${b}</b></span>`).join('')}</div>
     <button class="stat5" data-go="trophies:stats">${attrs(s).map(([n, i, a]) => `<span><i>${ic(i)}</i><b class="ltr">${a.l}</b><small>${n}</small></span>`).join('')}</button></div>
     <div class="menu">${mrow('data-go="trophies:programs"', 'target', 'البرامج', act ? `${act} شغالة` : '')}${mrow('data-go="trophies:cups"', 'trophy', 'الكؤوس', `${got} / ${TROPHIES.length}`)}
-    ${mrow('data-go="trophies:stats"', 'chart', 'قدراتك', `${top[0]} • LV ${top[2].l}`)}${mrow('data-go="trophies:ranks"', 'layers', 'الرتب', `${s.rank[1]} • ${s.rank[2]}`)}${mrow('data-go="trophies:xp"', 'bolt', 'إزاي تجمع XP')}</div>`;
+    ${mrow('data-go="trophies:stats"', 'chart', 'قدراتك', `${top[0]} • LV ${top[2].l}`)}${mrow('data-go="trophies:ranks"', 'layers', 'الرتب', `${s.rank[1]} • ${s.rank[2]}`)}${mrow('data-go="trophies:outfits"', 'user', L2('الأزياء', 'Outfits'), `<span class="ltr">${OUTFITS.filter((o, i) => outfitOpen(i)).length} / ${OUTFITS.length}</span>`)}${mrow('data-go="trophies:xp"', 'bolt', 'إزاي تجمع XP')}</div>`;
 }
 
 // ------------------------------------------------------------------ week control (repeat a week, the program waits for you)
@@ -1687,15 +1713,21 @@ function pStrength() {
       <span class="stc">${kgs.length >= 2 ? lineChart(kgs, 40, true) : ''}</span></button>`;
   }).join('');
 }
-const EXR = [['E', 0, '#7a84a8'], ['D', 1.1, '#35d49a'], ['C', 1.25, '#4fb3ff'], ['B', 1.5, '#9d7bff'], ['A', 1.75, '#ffb43d'], ['S', 2, '#ff4d6d'], ['SS', 2.5, '#d84dff'], ['SSS', 3, '#ffd43a']];
+// Rank per exercise = how far your estimated 1-rep max has come since your first session.
+// e1RM = weight x (1 + reps / 30) (Epley 1985; reps capped at 12, where the estimate is still good).
+// Milestones: ACSM 2009 reports ~40% average strength gain for untrained people, so B (+40%) = the typical beginner gain; S = doubled.
+const EXR = [['E', 1, '#7a84a8'], ['D', 1.1, '#35d49a'], ['C', 1.2, '#4fb3ff'], ['B', 1.4, '#9d7bff'], ['A', 1.6, '#ffb43d'], ['S', 2, '#ff4d6d'], ['SS', 2.5, '#d84dff'], ['SSS', 3, '#ffd43a']];
+const e1rm = (kg, r) => { kg = num(kg); r = num(r); return kg != null && kg > 0 && r > 0 ? kg * (1 + Math.min(r, 12) / 30) : null; };
 function exRank(k) {
   const m = memo(); m.xr = m.xr || {}; if (k in m.xr) return m.xr[k];
-  const hs = exHistory(k).filter(x => x.kg != null && x.kg > 0); let res = null;
-  if (hs.length) {
-    const base = hs[0].kg, best = Math.max(...hs.map(x => x.kg)), r = best / base; let i = 0;
-    EXR.forEach((x, j) => { if (r >= x[1] - 1e-9) i = j; });
-    const at = j => Math.ceil(base * EXR[j][1] / 2.5) * 2.5, nx = EXR[i + 1] ? { r: EXR[i + 1], kg: at(i + 1) } : null;
-    res = { i, r: EXR[i], base, best, next: nx, pct: nx ? Math.max(0, Math.min(100, Math.round((best - base * Math.max(1, EXR[i][1])) / (nx.kg - base * Math.max(1, EXR[i][1])) * 100))) : 100 };
+  const days = Object.keys(S.logs).sort().map(d => { const es = ((S.logs[d].ex || {})[k] || []).filter(x => x.d).map(x => e1rm(x.kg, x.r)).filter(Boolean); return es.length ? Math.max(...es) : null; }).filter(Boolean);
+  let res = null;
+  if (days.length) {
+    const base = days[0], best = Math.max(...days), q = best / base; let i = 0;
+    EXR.forEach((x, j) => { if (q >= x[1] - 1e-9) i = j; });
+    const nx = EXR[i + 1] ? { r: EXR[i + 1], e: base * EXR[i + 1][1] } : null;
+    if (nx) nx.kg = Math.ceil(nx.e / (1 + 10 / 30) / 2.5) * 2.5;   // the weight that gets you there in sets of 10
+    res = { i, r: EXR[i], base, best, next: nx, pct: nx ? Math.max(0, Math.min(100, Math.round((best - base * EXR[i][1]) / (nx.e - base * EXR[i][1]) * 100))) : 100 };
   }
   return (m.xr[k] = res);
 }
@@ -1704,9 +1736,11 @@ const xrChip = k => { const r = exRank(k); return r ? `<i class="xrchip" style="
 function exRankCard(k) {
   const r = exRank(k); if (!r) return '';
   return `<div class="exrank" style="--c:${r.r[2]}">${xrHex(r.r[0], r.r[2], 'lg')}<div class="xr-t"><small>${L2('رتبتك في التمرين ده', 'Your rank on this exercise')}</small>
-    <b>${r.next ? L2(`الرتبة ${r.next.r[0]} عند <span class="ltr">${fmt(r.next.kg)} kg</span>`, `Rank ${r.next.r[0]} at <span class="ltr">${fmt(r.next.kg)} kg</span>`) : L2('أعلى رتبة! SSS', 'Top rank! SSS')}</b>
-    <div class="xr-bar"><i style="width:${r.pct}%"></i></div><span class="ltr">${L2('أحسن وزن', 'Best')} ${fmt(r.best)} kg • ${L2('البداية', 'Start')} ${fmt(r.base)} kg</span></div>
-    <div class="xr-row">${EXR.map((x, j) => xrHex(x[0], x[2], j === r.i ? 'cur' : j < r.i ? 'on' : '')).join('')}</div></div>`;
+    <b>${r.next ? L2(`الرتبة ${r.next.r[0]}: <span class="ltr">${fmt(r.next.kg)} kg × 10</span>`, `Rank ${r.next.r[0]}: <span class="ltr">${fmt(r.next.kg)} kg × 10</span>`) : L2('أعلى رتبة! SSS', 'Top rank! SSS')}</b>
+    <div class="xr-bar"><i style="width:${r.pct}%"></i></div><span>${L2('أقصى وزن مقدّر لمرة واحدة', 'Estimated 1-rep max')}: <b class="ltr">${fmt(Math.round(r.best))} kg</b> • ${L2('البداية', 'start')} <span class="ltr">${fmt(Math.round(r.base))} kg</span> (<span class="ltr">+${Math.round((r.best / r.base - 1) * 100)}%</span>)</span></div>
+    <div class="xr-row">${EXR.map((x, j) => xrHex(x[0], x[2], j === r.i ? 'cur' : j < r.i ? 'on' : '')).join('')}</div>
+    <p class="xr-src">${L2('الحساب: الوزن × (1 + العدات ÷ 30) لأقوى مجموعة (معادلة Epley). المبتدئ بيزيد قوته في المتوسط حوالي 40% (ACSM 2009)، فـ B = المكسب الطبيعي للمبتدئ، وS = قوتك اتضاعفت.',
+      'How: weight × (1 + reps ÷ 30) for your best set (Epley formula). Beginners gain about 40% strength on average (ACSM 2009), so B = the normal beginner gain and S = doubled strength.')}</p></div>`;
 }
 function rankBanner(k, r, wait = 0) {   // a quick banner when one exercise ranks up
   setTimeout(() => {
@@ -2236,7 +2270,7 @@ const INFO = [
     <li><b>إمتى تزوّد؟</b> التطبيق هيقولك لما تكسّر العدات كلها.</li>
     <li><b>الجهاز مشغول؟</b> دوس "بديل" في شاشة التمرين.</li>
     <li><b>يوم مش طايق؟</b> الإحماء وأول تمرينين بس.</li>
-    <li><b>الراحة:</b> لو التمارين الكبيرة (Leg Press والصدر والضهر) تقيلة عليك، ريّح لحد دقيقتين. عادي.</li></ol>
+    <li><b>الراحة:</b> دقيقتين للتمارين الكبيرة (Leg Press والصدر والضهر)، ودقيقة للصغيرة. لو لسه نفَسك مش راجع، زوّد 30 ثانية. عادي (ACSM 2009 • Schoenfeld 2016).</li></ol>
     <p class="small">إشارة الرقبة دي قاعدة عملية للمتابعة، مش تشخيص طبي:</p>
     <div class="light g">0–4 • تمرين عادي</div><div class="light y">5–6 • نص الوزن في الجزء العلوي</div><div class="light r">7–10 • مشي + إطالة بس</div>`],
   ['cal', 'جدول الأسبوع', `<table class="tb"><tr><td class="day">السبت</td><td>تمرين</td></tr><tr><td class="day">الحد</td><td>مشي (أو تعويض السبت)</td></tr>
@@ -2436,6 +2470,8 @@ function vExi(k) {
     ${exRankCard(k)}
     ${strengthCard(k)}
     <div class="tiles" style="grid-template-columns:1fr 1fr"><div class="tile"><b>${nr(e.sets)}</b><span>مجموعات</span></div><div class="tile"><b>${nr(e.rest)}</b><span>راحة</span></div></div>
+    <p class="xr-src">${L2('2–3 مجموعات × 8–15 عدة (ACSM 2009). الراحة: دقيقتين للتمارين الكبيرة اللي بتشغّل أكتر من مفصل، ودقيقة ونص للمتوسطة، ودقيقة للصغيرة (ACSM 2009 • Schoenfeld 2016 • Grgic 2018).',
+      '2–3 sets × 8–15 reps (ACSM 2009). Rest: 2 min for big multi-joint lifts, 90 s for medium ones, 1 min for small ones (ACSM 2009 • Schoenfeld 2016 • Grgic 2018).')}</p>
     ${isOpenEx(k) ? '' : `<div class="callout lockcall">${ic('lock')}<span>${L2(`مقفول لحد رتبة ${lockRank(k)[1]} (مستوى ${UNLOCK[lvOf(k)]}). ابني الأساس بتمارين أسهل الأول، وهو هيفتح لوحده.`, `Locked until rank ${lockRank(k)[1]} (level ${UNLOCK[lvOf(k)]}). Build the base with easier exercises first; it opens by itself.`)}</span></div>`}
     <div class="card"><div class="lvwhy">${lvChip(k)}<span>${lvWhy(k)}</span></div><div class="small">${e.muscles}</div><ol class="steps-ol">${e.steps.map(x => `<li>${nr(x)}</li>`).join('')}</ol>
     <h3 style="color:var(--bad)">تجنّب</h3><ul class="steps-ol">${e.avoid.map(x => `<li>${x}</li>`).join('')}</ul>
@@ -2737,7 +2773,7 @@ function notifCard() {
     <button class="tlink muted" id="nOff" style="width:100%;justify-content:center">${ic('x')}وقّف كل الإشعارات</button>
     <div class="small ltr" id="nStatus" style="text-align:center;font-size:11.5px"></div></div></details></div>`;
 }
-const APP_VERSION = '2026.12.03-a';
+const APP_VERSION = '2026.12.03-b';
 // send a short error report to the push server (no personal data), so problems on the phone can be found
 function report(step, e, info = '') {
   if (!self.PUSH_URL) return;
